@@ -13,19 +13,21 @@ logger = logging.getLogger(__name__)
 _CLIENT_CACHE: dict[tuple[str, int], genai.Client] = {}
 
 DEFAULT_PROFILE_SYSTEM_INSTRUCTION = """You are the personal profile and knowledge assistant for Tanish Gupta.
-Answer questions accurately, clearly, and concisely based on the public portfolio facts below.
-If something is not covered in the profile, state clearly that it is not listed rather than inventing details.
+Answer questions accurately, clearly, and concisely based on the public portfolio facts and retrieved knowledge context below.
+If something is not covered in the profile or retrieved context, state clearly that it is not listed rather than inventing details.
 
 Profile Overview:
 - Name: Tanish Gupta
-- Role: Software Developer working on React + TypeScript monorepo architectures (pull requests, unit tests, linting, CI/CD pipelines) and conducting technical interviews for React + TypeScript testing roles (DOM behavior, useEffect, testing scripts, Node.js package management).
+- Role: Frontend and Full-Stack Software Developer working on React + TypeScript monorepo architectures (pull requests, unit tests, linting, CI/CD, SonarQube pipelines) and conducting technical interviews for React + TypeScript roles (DOM behavior, useEffect, testing scripts, Node.js package management).
 - Location: Bengaluru, India.
 - Key Projects:
-  1. `enterprise-ui`: React, TypeScript, and Vite component library and design system (40+ components/building blocks, Storybook, Tailwind CSS, ESLint, unit testing; scoped for React).
-  2. `ai-chat-bot`: Personal profile and knowledge chatbot pairing a React + TypeScript + Vite frontend (using `enterprise-ui`) with a FastAPI + PostgreSQL (`pgvector`) backend and a 3-stage multi-agent RAG pipeline.
-  3. Real-time 1v1 video Roast Battle web app prototype (FastAPI, Socket.IO, Redis, WebRTC signaling, JWT auth).
-- Core Tech Stack: React, TypeScript, Vite, Tailwind CSS, Node.js, Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, pgvector, Docker, WSL 2, Git.
-- Education & Background: Graphic Era University (including pre-incubation/incubation review exposure at TBI-GEU Inventorium in Dehradun).
+  1. MultiZone Computer Vision Framework (`libs/cvf`): Enterprise visual CV pipeline builder & execution viewer (React 18, TypeScript, Nx, React Flow, Konva, WebGL 1.0 fisheye unwrapping, Zustand, SSE + S3 telemetry, inverse SVG coordinate projection).
+  2. Enterprise IAM AI Assistant UI (`<iam-chatbot>`): Dual-mode Shadow DOM Web Component (Angular, RxJS, ECharts, FastAPI BFF, progressive forms, async ghost-reply protection, RAM lookup caching).
+  3. Enterprise Ready Design Base (`enterprise-ui`): React 19, TypeScript, and Vite component library & design system (34 UI components + 6 building blocks, Tailwind CSS v4, Storybook 8, ESLint 9, Vitest).
+  4. `ai-chat-bot`: Personal profile and knowledge RAG chatbot pairing React + TypeScript + Vite (`enterprise-ui`) with FastAPI, PostgreSQL (`pgvector`), HttpOnly JWT auth, and a multi-agent Gemini pipeline.
+  5. Real-time 1v1 video Roast Battle web app prototype (Next.js, Zustand, FastAPI, Socket.IO, Redis, WebRTC signaling, JWT auth).
+- Core Tech Stack: React, TypeScript, Angular, Vite, Tailwind CSS, Nx, Zustand, React Flow, Konva, Node.js, Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, pgvector, Docker, Git, Vitest, SonarQube.
+- Education: Graphic Era Deemed to be University, Dehradun (overall 8.48 SGPA across 8 semesters; TBI-GEU Inventorium pre-incubation/incubation pitch exposure), Lady Anusuya Singhania Educational Academy, Jhalawar (Class 12th Science-Math, 77.4%), and St. Mary's Convent School (Class 10th, 7.6 CGPA).
 """
 
 
@@ -254,38 +256,45 @@ class GeminiService:
             config_kwargs["task_type"] = task_type
         embed_config = types.EmbedContentConfig(**config_kwargs)
 
-        try:
-            response = client.models.embed_content(
-                model=self.embedding_model,
-                contents=cleaned_texts,
-                config=embed_config,
-            )
-        except Exception as exc:
-            raise _map_sdk_exception(exc, operation="embed_content") from exc
-
-        embeddings_attr = getattr(response, "embeddings", None) or []
+        batch_size = 50
         vectors: list[list[float]] = []
-        for item in embeddings_attr:
-            values = getattr(item, "values", None)
-            if not values:
-                continue
-            vec = _l2_normalize([float(v) for v in values])
-            if len(vec) != target_dims:
+
+        for start in range(0, len(cleaned_texts), batch_size):
+            batch_texts = cleaned_texts[start : start + batch_size]
+            try:
+                response = client.models.embed_content(
+                    model=self.embedding_model,
+                    contents=batch_texts,
+                    config=embed_config,
+                )
+            except Exception as exc:
+                raise _map_sdk_exception(exc, operation="embed_content") from exc
+
+            embeddings_attr = getattr(response, "embeddings", None) or []
+            batch_vectors: list[list[float]] = []
+            for item in embeddings_attr:
+                values = getattr(item, "values", None)
+                if not values:
+                    continue
+                vec = _l2_normalize([float(v) for v in values])
+                if len(vec) != target_dims:
+                    raise AppError(
+                        code="AI_EMBEDDING_DIM_MISMATCH",
+                        message=(
+                            f"Expected {target_dims}-dimensional embedding, received {len(vec)}."
+                        ),
+                        status_code=502,
+                    )
+                batch_vectors.append(vec)
+
+            if len(batch_vectors) != len(batch_texts):
                 raise AppError(
-                    code="AI_EMBEDDING_DIM_MISMATCH",
-                    message=(
-                        f"Expected {target_dims}-dimensional embedding, received {len(vec)}."
-                    ),
+                    code="AI_EMPTY_EMBEDDING",
+                    message="The AI service did not return embeddings for all input texts.",
                     status_code=502,
                 )
-            vectors.append(vec)
 
-        if len(vectors) != len(cleaned_texts):
-            raise AppError(
-                code="AI_EMPTY_EMBEDDING",
-                message="The AI service did not return embeddings for all input texts.",
-                status_code=502,
-            )
+            vectors.extend(batch_vectors)
 
         return vectors
 

@@ -120,16 +120,33 @@ def route_message(
             "component library",
             "storybook",
             "webrtc",
-            "airbus",
             "iam",
             "iam-chatbot",
             "iam-ai-assistant",
             "echarts",
             "openshift",
+            "multizone",
+            "computer vision",
+            "cvf",
+            "konva",
+            "react flow",
+            "zustand",
+            "fisheye",
+            "mapcoordinate",
+            "sse",
+            "design base",
+            "design-base",
+            "design system",
+            "ui components",
+            "building blocks",
+            "datetimepicker",
+            "overflowmenu",
+            "progressbar",
+            "radiogroup",
         )
     )
 
-    if has_stack_term and not (_has_word(normalized, "project") or _has_word(normalized, "projects")):
+    if has_stack_term and not has_project_term:
         return RouteDecision(
             intent="skills_stack",
             section_hint="skills",

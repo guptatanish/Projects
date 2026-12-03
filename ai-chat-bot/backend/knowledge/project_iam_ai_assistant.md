@@ -1,6 +1,6 @@
-# Airbus IAM AI Assistant UI (iam-ai-assistant-ui / <iam-chatbot>)
+# Enterprise IAM AI Assistant UI (iam-ai-assistant-ui / <iam-chatbot>)
 
-An enterprise-grade, embeddable Angular 18 conversational AI interface engineered for internal Airbus Identity & Access Management (IAM) web portals. Packaged as a framework-agnostic Custom Web Element (<iam-chatbot>) via @angular/elements with ShadowDom style isolation, the assistant operates across two synchronized layouts—a floating Compact Widget and a full-screen Desktop Web-App (?mode=webapp)—and connects users to both Guidance Mode (citation-backed Knowledge Base RAG Q&A) and Agentic Mode (automated IAM LIST, GET, CREATE, and UPDATE workflows powered by an MCP router and a Python FastAPI Backend-for-Frontend lookup proxy).
+An enterprise-grade, embeddable Angular 18 conversational AI interface engineered for internal Enterprise Identity & Access Management (IAM) web portals. Packaged as a framework-agnostic Custom Web Element (<iam-chatbot>) via @angular/elements with ShadowDom style isolation, the assistant operates across two synchronized layouts—a floating Compact Widget and a full-screen Desktop Web-App (?mode=webapp)—and connects users to both Guidance Mode (citation-backed Knowledge Base RAG Q&A) and Agentic Mode (automated IAM LIST, GET, CREATE, and UPDATE workflows powered by an MCP router and a Python FastAPI Backend-for-Frontend lookup proxy).
 
 ## Table of Contents
 
@@ -26,7 +26,7 @@ Pre-Production Checklist, Known Limitations & Future Roadmap
 
 ### The Problem Solved
 
-Enterprise IAM ecosystems span multiple specialized platforms (MyAccess, MyAccount, MySSO, IAM API, UMS, IAM Software Factory, IAM Endpoint Protection, and IIVR). End users, administrators, and auditors face two recurring bottlenecks:
+Enterprise IAM ecosystems span multiple specialized platforms (internal IAM portals and APIs). End users, administrators, and auditors face two recurring bottlenecks:
 
 Fragmented Procedural Knowledge: Finding exact Knowledge Base (KB) articles for password resets, connector scopes, or access requests requires searching across disparate documentation portals.
 
@@ -40,7 +40,7 @@ Dual Conversational Routes:
 
 Guidance Mode (RAG Agent): Delivers formatted procedural guidance, strips internal LLM reasoning tags, and converts KB footers into clickable citation badges.
 
-Agentic Mode (MCP Agent): Interprets declarative backend directives (ui_render_directive and ui_interaction_mode) at runtime to dynamically render 5-format Apache ECharts visualizations, nested-object paginated data tables, List-of-Values (LOV) selectors, and progressive multi-step Airbus Design System forms.
+Agentic Mode (MCP Agent): Interprets declarative backend directives (ui_render_directive and ui_interaction_mode) at runtime to dynamically render 5-format Apache ECharts visualizations, nested-object paginated data tables, List-of-Values (LOV) selectors, and progressive multi-step Enterprise Design System forms.
 
 BFF-Secured Lookups & Enterprise RBAC: Enforces OAuth2/JWT Role-Based Access Control (AI-ENDUSER, AI-ADMIN, AI-AUDITOR) before dispatching queries and proxies dynamic form lookups through an authenticated Python FastAPI Backend-for-Frontend (GET /api/lookup) microservice.
 
@@ -51,7 +51,7 @@ BFF-Secured Lookups & Enterprise RBAC: Enforces OAuth2/JWT Role-Based Access Con
 ```
 +-----------------------------------------------------------------------------------+
 
-| Host Airbus Web Portal (<iam-chatbot>)                                            |
+| Host Enterprise Web Portal (<iam-chatbot>)                                            |
 
 |   └── src/main.ts (provideHttpClient + provideEchartsCore({ echarts }))           |
 
@@ -105,7 +105,7 @@ BFF-Secured Lookups & Enterprise RBAC: Enforces OAuth2/JWT Role-Based Access Con
 
                                                     +-----------------------------------------------+
 
-                                                    | Airbus IAM API Gateway                        |
+                                                    | Enterprise IAM API Gateway                        |
 
                                                     | (<internal-iam-api-gateway>) |
 
@@ -116,7 +116,7 @@ BFF-Secured Lookups & Enterprise RBAC: Enforces OAuth2/JWT Role-Based Access Con
 
 Role Verification & Dispatch: ChatScreenComponent.sendMessage() validates user scopes via ChatbotService.fetchUserRoles() (shareReplay(1)) and sends { query, roles, thread_id } to ApiConfig.ChatUrl.
 
-Centralized Normalization: ChatbotService.normalizeBackendResponse() standardizes response keys, runs parseMessageData() to convert Markdown to Airbus-styled HTML, extracts --- Sources --- chips, and attaches rawJsonOutput.
+Centralized Normalization: ChatbotService.normalizeBackendResponse() standardizes response keys, runs parseMessageData() to convert Markdown to enterprise-styled HTML, extracts --- Sources --- chips, and attaches rawJsonOutput.
 
 Directive Rendering: When msg.isChart || msg.rawJsonOutput evaluates to true, <app-data-viz [apiResponse]="msg.rawJsonOutput"> reads ui_render_directive (default_visualization, allowed_charts, table_columns, x_axis_key, y_axis_key, colors, next_suggestions), extracts nested cell paths via getCellValue(), aggregates counts/sums, and renders interactive ECharts canvases or paginated tables/cards.
 
@@ -243,7 +243,7 @@ iam-ai-assistant-ui/
 
                 │   ├── forms.component.ts                # Dynamic FormGroup builder, progressive unlocker & BFF lookup client
 
-                │   ├── forms.component.html              # *ngFor + [ngSwitch] Airbus DS controls (<ds-combobox/select/input>)
+                │   ├── forms.component.html              # *ngFor + [ngSwitch] Enterprise DS controls (<ds-combobox/select/input>)
 
                 │   ├── forms.component.css               # Progressive step transitions & .step-disabled styling
 
@@ -267,11 +267,11 @@ iam-ai-assistant-ui/
 
 ### 3.1 Micro-Frontend Packaging & Dual-Mode Responsive UX
 
-Shadow DOM Custom Element (<iam-chatbot>): Wraps ChatbotComponent with ViewEncapsulation.ShadowDom so host application stylesheets cannot override internal Airbus Design System components or layouts.
+Shadow DOM Custom Element (<iam-chatbot>): Wraps ChatbotComponent with ViewEncapsulation.ShadowDom so host application stylesheets cannot override internal Enterprise Design System components or layouts.
 
 Compact Widget Mode (Default): Floating launcher and condensed chat window featuring 200px chart canvases, a space-saving 3-dot (ds-icon-more_vert) Open in chart switcher, mobile-friendly expandable accordion cards for table rows (Load More +3 rows per click), and compact action controls.
 
-Full-Screen Web-App Mode (?mode=webapp): Dedicated desktop workspace (PopoutComponent, scaled cleanly up to 1400px+ and 2000px+ 4K monitors) featuring a collapsible SidebarComponent (Home, Messages, Recent Interactions, Discover), a 5-button segmented Airbus icon bar with active/inactive state assets, 300px chart canvases with Y-axis titles, and horizontally scrollable data tables.
+Full-Screen Web-App Mode (?mode=webapp): Dedicated desktop workspace (PopoutComponent, scaled cleanly up to 1400px+ and 2000px+ 4K monitors) featuring a collapsible SidebarComponent (Home, Messages, Recent Interactions, Discover), a 5-button segmented enterprise icon bar with active/inactive state assets, 300px chart canvases with Y-axis titles, and horizontally scrollable data tables.
 
 Seamless Multi-Tab Synchronization:
 
@@ -293,7 +293,7 @@ Enterprise AI Compliance Disclaimer: Renders "AI-generated response. Please revi
 
 Rich Message & Input Controls:
 
-HTML-Stripped Clipboard Copy: Copies clean plain text to the clipboard while displaying an Airbus green checkmark (ds-icon-check) and "Copied!" toast confirmation for 2 seconds.
+HTML-Stripped Clipboard Copy: Copies clean plain text to the clipboard while displaying an green checkmark (ds-icon-check) and "Copied!" toast confirmation for 2 seconds.
 
 One-Click Prompt Regeneration (reloadMessage): Finds the user's most recent query and resubmits it automatically.
 
@@ -309,7 +309,7 @@ Splits multi-task backend logs into discrete sidebar history entries (${session_
 
 Zero-Hardcoding ui_render_directive Engine: Dynamically builds Bar Chart, Line Chart (smooth area curve), Donut Chart, Pie Chart, and HTML Data Table views from backend metadata (render_type, default_visualization, allowed_charts, table_columns, x_axis_key, y_axis_key, title, colors, next_suggestions).
 
-Deep Object Path Resolution & Aggregation: Extracts nested properties (solution.name, solution.code, directory.domain) via dot-notation reduction (getCellValue), normalizes camelCase/snake_case axis keys (lifecycleStatus → lifecycle_status), aggregates COUNT or numeric totals, and maps status hex colors (ENABLED, DISABLED, EXPIRED) alongside the Airbus corporate palette (#063B9E, #00B0F0, #1a8f59, #F0A300, #D9381E).
+Deep Object Path Resolution & Aggregation: Extracts nested properties (solution.name, solution.code, directory.domain) via dot-notation reduction (getCellValue), normalizes camelCase/snake_case axis keys (lifecycleStatus → lifecycle_status), aggregates COUNT or numeric totals, and maps status hex colors (ENABLED, DISABLED, EXPIRED) alongside the corporate palette (#063B9E, #00B0F0, #1a8f59, #F0A300, #D9381E).
 
 Smart Bounded 5-Number Pagination: Caps visible page buttons at 5 numbers plus non-clickable ... dividers (1 2 3 4 ... 20, 1 ... 4 5 6 ... 20, 1 ... 17 18 19 20) with configurable page sizes (5, 10, 20, 50), preventing wide tables from stretching chat bubbles.
 
@@ -317,7 +317,7 @@ Context-Aware High-DPI Export: Downloads 2x pixel-ratio white-background .png ch
 
 ### 3.4 Metadata-Driven Progressive Form Engine (FormsComponent & MultiselectComponent)
 
-Declarative Control Generation: Maps ui_interaction_mode.input_parameters to official @airbus/components-angular primitives (<ds-combobox>, <ds-select>, <ds-input>) sorted by order, attaching Validators.required and Validators.maxLength(n) from JSON "data validations" rules.
+Declarative Control Generation: Maps ui_interaction_mode.input_parameters to official @enterprise/components-angular primitives (<ds-combobox>, <ds-select>, <ds-input>) sorted by order, attaching Validators.required and Validators.maxLength(n) from JSON "data validations" rules.
 
 Strict Chronological Step Unlocking: Enables only Step 1 on initialization; Step k + 1 unlocks only after Step k passes validation, automatically resetting and disabling all subsequent steps (k + 1 ... N) if an earlier step is cleared or invalidated.
 
@@ -342,10 +342,10 @@ Cached Role-Based Access Control (RBAC): Verifies user membership in AI-ENDUSER,
 | Core Framework | @angular/core, @angular/common, @angular/platform-browser | Angular 18.x | Standalone component architecture, control flow (@if, @for, [ngSwitch]) & DI |
 | Web Element Packaging | @angular/elements | Angular 18.x | Wraps ChatbotComponent into portable <iam-chatbot> Custom Element |
 | Reactive Forms | @angular/forms (ReactiveFormsModule, FormsModule) | Angular 18.x | Dynamic FormGroup/FormControl generation, validators & valueChanges streams |
-| Design System | @airbus/components-angular + ds-icon | Airbus Internal | Official enterprise UI (Badge, Tooltip, Avatar, Button, Popover, Form, Input, Select, ComboBox, Checkbox, Textarea, Inline, Stack) |
+| Design System | @enterprise/components-angular + ds-icon | Enterprise Internal | Official enterprise UI (Badge, Tooltip, Avatar, Button, Popover, Form, Input, Select, ComboBox, Checkbox, Textarea, Inline, Stack) |
 | Data Visualization | echarts + ngx-echarts | 5.x / ^18.0.0 | Zero-CDK canvas charting & provideEchartsCore eager single-bundle injection |
 | Reactive & HTTP | rxjs + @angular/common/http | ~7.8.x / 18.x | Async streams, shareReplay(1), firstValueFrom, Fetch AbortSignal, HttpParams |
-| BFF Lookup Proxy | Python + FastAPI + Uvicorn | Python 3.9+ | Server-side /api/lookup proxy handling internal Airbus IAM OAuth2 scopes & CORS |
+| BFF Lookup Proxy | Python + FastAPI + Uvicorn | Python 3.9+ | Server-side /api/lookup proxy handling internal Enterprise IAM OAuth2 scopes & CORS |
 | Build Runtime | Node.js + npm + TypeScript | Node 20.x / TS 5.4+ | Required engine for Angular 18 CLI, strict typing & high-memory production bundling |
 | Hosting & Runtime | Red Hat OpenShift + Nginx | OCP 4 (<openshift-namespace>) | iam-ai-assistant-nodejs builder & iam-ai-assistant-nginx static bundle serving |
 | CI/CD Pipeline | Jenkins (CloudBees Kubernetes Agent) | Declarative Pipeline | Automated OpenShift builds, rollouts, manual prod promotion gate & email alerts |
@@ -356,7 +356,7 @@ Cached Role-Based Access Control (RBAC): Verifies user membership in AI-ENDUSER,
 
 Node.js 20.x LTS (nvs or nvm recommended; Node 18.16.x triggers EBADENGINE warnings with Angular 18 devkits) and **npm 10.x**.
 
-Airbus Internal Artifactory Access: ~/.npmrc authenticated to pull @airbus/components-angular and ds-icon assets.
+Internal Artifactory Access: ~/.npmrc authenticated to pull @enterprise/components-angular and ds-icon assets.
 
 Python 3.9+ with fastapi and uvicorn: Required locally only when testing live BFF API lookups on port 8080 (offline fallback dummy data works automatically if Python/BFF is not running).
 
@@ -501,7 +501,7 @@ export const environment = {
 
 ### 6.5 Red Hat OpenShift CI/CD Mapping (Jenkinsfile)
 
-The UI is built and served inside the internal Airbus network on Red Hat OpenShift ([<internal-openshift-cluster>](<internal-openshift-cluster>)) under ASPIRE application code <app-code>:
+The UI is built and served inside the internal enterprise network on Red Hat OpenShift ([<internal-openshift-cluster>](<internal-openshift-cluster>)) under enterprise application code <app-code>:
 
 | Git Branch | OpenShift Namespace | OpenShift BuildConfigs & Deployments | Rollout Gate |
 | --- | --- | --- | --- |
@@ -600,7 +600,7 @@ Offline Backend Parser Test Harness: To validate new RAG/MCP payload structures 
 
   "task_completion": true,
 
-  "application": "MyAccount",
+  "application": "Internal IAM Portal",
 
   "raw_json_output": {
 
@@ -661,7 +661,7 @@ Offline Backend Parser Test Harness: To validate new RAG/MCP payload structures 
 
 Metadata-to-Component Mapping Matrix (FormsComponent):
 
-| JSON input_type | JSON data_type | Airbus DS Component | Runtime Behavior |
+| JSON input_type | JSON data_type | Enterprise DS Component | Runtime Behavior |
 | --- | --- | --- | --- |
 | "apilookup" | "Dropdown" or "List" | <ds-combobox> + <ds-combobox-item> | Single-select searchable combobox lazily populated via BFF GET /api/lookup |
 | "enum" | "Dropdown" | <ds-select> + <option> | Single-select static dropdown populated immediately from field.data |

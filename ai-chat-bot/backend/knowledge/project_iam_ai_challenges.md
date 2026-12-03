@@ -1,6 +1,6 @@
-# Airbus IAM AI Assistant UI (<iam-chatbot>) — Engineering Challenges Faced & Solutions
+# Enterprise IAM AI Assistant UI (<iam-chatbot>) — Engineering Challenges Faced & Solutions
 
-An end-to-end technical retrospective documenting the architectural, build, integration, concurrency, performance, and security challenges encountered while developing and deploying the Airbus IAM AI Assistant UI (iam-ai-assistant-ui) from local prototype to Red Hat OpenShift production.
+An end-to-end technical retrospective documenting the architectural, build, integration, concurrency, performance, and security challenges encountered while developing and deploying the Enterprise IAM AI Assistant UI (iam-ai-assistant-ui) from local prototype to Red Hat OpenShift production.
 
 ## Executive Summary Matrix
 
@@ -22,9 +22,9 @@ An end-to-end technical retrospective documenting the architectural, build, inte
 
 ### 1.1 Host Portal CSS Collisions & Router Isolation
 
-The Problem: The assistant needed to be embedded across multiple existing internal Airbus web applications without colliding with host stylesheets, global typography, or parent Angular/SPA routers.
+The Problem: The assistant needed to be embedded across multiple existing internal enterprise web applications without colliding with host stylesheets, global typography, or parent Angular/SPA routers.
 
-Root Cause: Standard Angular builds mount onto <app-root> with global styles and browser URL routing, allowing host CSS rules to bleed into child components and break Airbus Design System layouts.
+Root Cause: Standard Angular builds mount onto <app-root> with global styles and browser URL routing, allowing host CSS rules to bleed into child components and break Enterprise Design System layouts.
 
 Final Solution: Architected the application using Angular 18 Standalone Components, wrapped the root ChatbotComponent as a framework-agnostic Custom Web Element (<iam-chatbot>) via @angular/elements (createCustomElement), and enforced ViewEncapsulation.ShadowDom so internal styles remain strictly isolated.
 
@@ -34,7 +34,7 @@ The Problem: Integrating initial charting packages (ng2-charts + chart.js) broke
 
 Root Cause: ng2-charts introduced transitive peer dependencies attempting to pull @angular/cdk@21 into an Angular 18.x workspace, while build environments running Node v18.16.0 fell below Angular 18 devkit engine expectations.
 
-Final Solution: Standardized local development (nvs use 20) and OpenShift build containers (iam-ai-assistant-nodejs) on Node.js 20, completely removed ng2-charts, and migrated to **echarts (5.x) + ngx-echarts@18**, eliminating @angular/cdk peer conflicts across all OpenShift ASPIRE namespaces (<openshift-namespace>, <openshift-namespace>, <openshift-namespace>, <openshift-namespace>).
+Final Solution: Standardized local development (nvs use 20) and OpenShift build containers (iam-ai-assistant-nodejs) on Node.js 20, completely removed ng2-charts, and migrated to **echarts (5.x) + ngx-echarts@18**, eliminating @angular/cdk peer conflicts across all OpenShift namespaces (<openshift-namespace>, <openshift-namespace>, <openshift-namespace>, <openshift-namespace>).
 
 ### 1.3 Silent Runtime Failure of Lazy-Loaded Charts in Single-Bundle Web Elements
 
@@ -150,7 +150,7 @@ Used chat_live_state for Widget-to-WebApp state handoff, chatPopoutActive = 'tru
 
 ### 2.4 Multi-User Shared Browser Cache Leakage & Zero-Lookup Identity
 
-The Problem: Persisting active chats in localStorage (iam_chatbot_history) risked exposing User A's IAM conversation if User B logged into the same browser session; additionally, personalizing greetings with real names instead of corporate NGIDs needed to avoid extra profile API round-trips.
+The Problem: Persisting active chats in localStorage (iam_chatbot_history) risked exposing User A's IAM conversation if User B logged into the same browser session; additionally, personalizing greetings with real names instead of corporate user IDs needed to avoid extra profile API round-trips.
 
 Final Solution: Decoded id_token JWT claims and corporate email addresses (user@enterprise-corp.com → Firstname Lastname) client-side, scoped iam_chatbot_history to { userId, messages }, and implemented a 1,000 ms token watcher polling access_token to immediately purge cached state on user mismatch.
 
@@ -168,7 +168,7 @@ Final Solution: Centralized all ingestion inside ChatbotService.normalizeBackend
 
 The Problem: When backend agents began outputting rich Markdown (#/##/### headings, inline code, > blockquotes, --- horizontal rules, and Unicode • bullets), parseMessageData() rendered raw symbols or wrapped block-level tags inside line-by-line <div style="margin-bottom: 6px;"> containers. Furthermore, --- Sources --- footers arrived unpredictably as either raw URLs or HTML <a href="..."> tags alongside repetitive inline "refer to KB article..." text.
 
-Final Solution: Extended ChatbotService.parseMessageData() with Airbus-styled regex transforms, added a block-element guard to skip <div> wrapping on <h1..3>, <hr>, and <blockquote> lines, deduplicated inline KB boilerplate, and applied regex URL unwrapping (/href="([^"]*)"/) so source citation chips always receive clean https:// targets.
+Final Solution: Extended ChatbotService.parseMessageData() with enterprise-styled regex transforms, added a block-element guard to skip <div> wrapping on <h1..3>, <hr>, and <blockquote> lines, deduplicated inline KB boilerplate, and applied regex URL unwrapping (/href="([^"]*)"/) so source citation chips always receive clean https:// targets.
 
 ### 3.3 Multi-Task Backend Threads & Raw HTML Leaking into Sidebar Titles
 
@@ -214,13 +214,13 @@ get pagesArray(): (number | string)[] {
 
 The Problem: A 300px chart canvas overflowed the compact Widget window, while placing .global-rating-container (the 5-smiley end-of-chat rating bar) outside .chat-body / .chat-messages caused it to float rigidly above the input bar and clip the bottom of rendered charts; enterprise compliance also required an AI disclaimer on bot responses across both layouts.
 
-Final Solution: Scoped canvas heights and ECharts grid margins by mode (200px with compact 3-dot switcher in Widget vs. 300px with segmented active/inactive Airbus icon bar in Web-App), moved .global-rating-container inside #chatBody so ratings scroll inline beneath the final message and hide behind the "Conversation closed" divider on follow-up queries, and rendered "AI-generated response. Please review carefully." strictly on msg.type === 'bot' in both templates.
+Final Solution: Scoped canvas heights and ECharts grid margins by mode (200px with compact 3-dot switcher in Widget vs. 300px with segmented active/inactive enterprise icon bar in Web-App), moved .global-rating-container inside #chatBody so ratings scroll inline beneath the final message and hide behind the "Conversation closed" divider on follow-up queries, and rendered "AI-generated response. Please review carefully." strictly on msg.type === 'bot' in both templates.
 
 ## 5. Metadata-Driven Progressive Forms (FormsComponent), Security & FastAPI BFF
 
 ### 5.1 Hardcoded Forms vs. Loop-Safe Progressive Disclosure & Object Retention
 
-The Problem: Maintaining static Angular forms (resourceName, resourceType) for every MySSO/IAM workflow was unscalable. Replacing it with a schema-driven engine (create_connector_json.json / update_connector_json.json) required unlocking steps strictly in order sequence, unifying both "Dropdown" and "List" apilookup types into single-select searchable <ds-combobox> controls, displaying readable display_keys ("<sample-solution-code> - IAM Solution") while preserving hidden object fields (reference_keys) for body_mapping, and resetting downstream steps without triggering Maximum call stack size exceeded loops on myForm.valueChanges.
+The Problem: Maintaining static Angular forms (resourceName, resourceType) for every internal IAM portal workflow was unscalable. Replacing it with a schema-driven engine (create_connector_json.json / update_connector_json.json) required unlocking steps strictly in order sequence, unifying both "Dropdown" and "List" apilookup types into single-select searchable <ds-combobox> controls, displaying readable display_keys ("<sample-solution-code> - IAM Solution") while preserving hidden object fields (reference_keys) for body_mapping, and resetting downstream steps without triggering Maximum call stack size exceeded loops on myForm.valueChanges.
 
 Final Solution: Sorted ui_interaction_mode.input_parameters by order, enabled only Step 1 on load, lazily fired triggerBFFLookup() only when an apilookup control unlocked, bound formatted strings to [label] while retaining full API objects in [value], and passed { emitEvent: false } on all programmatic .enable(), .disable(), and .setValue('') mutations.
 
@@ -298,7 +298,7 @@ Chat Mock Triggers: Preserved client-side keyword interceptors (data / data-viz,
 
 Local Dataset & BFF Fallbacks: Wired this.apiResponse || this.defaultSampleData (AccountList_LifecycleStatus.json) in DataVizComponent and populated structured dummy records (TEST01 - Dummy Data 1) inside FormsComponent's BFF HTTP error callback.
 
-Offline Parser Harness: Tested normalizeBackendResponse() directly against captured RAG/MCP payloads (IIVR, SAP password reset, MyAppConnect Scopes) in DevTools Console without requiring a running backend server.
+Offline Parser Harness: Tested normalizeBackendResponse() directly against captured RAG/MCP payloads (internal IAM portals, SAP password reset, connector scopes) in DevTools Console without requiring a running backend server.
 
 ## 6. Key Engineering Takeaways & Production Standards
 
