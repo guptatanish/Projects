@@ -1,207 +1,59 @@
-// Phase 6 Chat Service — Talks to FastAPI POST /api/chat (JSON text-only), auth cookies & 401/403/429 handling
+// Phase 9.6 Chat Service — Structured POST /api/chat (scope, detail_level, sources, ui_render_directive) & health check
 
 import type {
-  ApiErrorResponse,
+  ChatDetailLevel,
   ChatRequestPayload,
   ChatResponsePayload,
   HealthCheckResponse,
+  ProfileScopeFilter,
 } from '../types/chat';
+import { apiRequest, ChatApiError, DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS } from './api';
 
-// Base address of your Python FastAPI backend running locally
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+export { ChatApiError, DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS };
 
-// Error codes where the user can safely try sending the same message again manually
-const RETRYABLE_ERROR_CODES = new Set<string>([
-  'AI_UNAVAILABLE',
-  'AI_TIMEOUT',
-  'NETWORK_ERROR',
-]);
-
-// Custom error class with structured error code, HTTP status, and retry guidance for the UI
-export class ChatApiError extends Error {
-  public readonly code: string;
-  public readonly status: number;
-  public readonly retryable: boolean;
-
-  constructor(code: string, message: string, status = 0, retryable?: boolean) {
-    super(message);
-    this.name = 'ChatApiError';
-    this.code = code;
-    this.status = status;
-    this.retryable = retryable ?? RETRYABLE_ERROR_CODES.has(code);
-  }
+// Healthy only when status === "ok" AND database === "reachable"
+export function isBackendHealthy(health: HealthCheckResponse | null | undefined): boolean {
+  return Boolean(health && health.status === 'ok' && health.database === 'reachable');
 }
 
-// Safely checks if a parsed JSON object matches `{ error: { code: string, message: string } }`
-function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { error?: unknown };
-  if (typeof candidate.error !== 'object' || candidate.error === null) return false;
-  const err = candidate.error as { code?: unknown; message?: unknown };
-  return typeof err.code === 'string' && typeof err.message === 'string';
-}
-
-// Normalizes non-2xx responses into a `ChatApiError` using the backend's `{ error: { code, message } }` contract
-function buildHttpChatError(response: Response, parsedBody: unknown): ChatApiError {
-  if (isApiErrorResponse(parsedBody)) {
-    const { code, message } = parsedBody.error;
-
-    if (code === 'UNAUTHORIZED' || response.status === 401) {
-      return new ChatApiError(
-        code || 'UNAUTHORIZED',
-        message || 'Authentication required. Please log in again.',
-        response.status,
-        false
-      );
-    }
-
-    if (code === 'FORBIDDEN' || response.status === 403) {
-      return new ChatApiError(
-        code || 'FORBIDDEN',
-        message || 'You do not have permission to access this conversation.',
-        response.status,
-        false
-      );
-    }
-
-    // Never auto-retry rate-limit rejections (429 / AI_RATE_LIMITED / RATE_LIMIT_EXCEEDED)
-    if (
-      code === 'AI_RATE_LIMITED' ||
-      code === 'RATE_LIMIT_EXCEEDED' ||
-      response.status === 429
-    ) {
-      return new ChatApiError(
-        code || 'AI_RATE_LIMITED',
-        message || 'Rate limit reached. Please wait a moment before sending another request.',
-        response.status,
-        false
-      );
-    }
-
-    return new ChatApiError(code, message, response.status);
-  }
-
-  // Fallback mapping if an HTTP error status arrives without the standard `{ error }` wrapper
-  if (response.status === 401) {
-    return new ChatApiError(
-      'UNAUTHORIZED',
-      'Authentication required. Please sign in to continue.',
-      401,
-      false
-    );
-  }
-
-  if (response.status === 403) {
-    return new ChatApiError(
-      'FORBIDDEN',
-      'You do not have access to this conversation.',
-      403,
-      false
-    );
-  }
-
-  if (response.status === 404) {
-    return new ChatApiError(
-      'CONVERSATION_NOT_FOUND',
-      'Conversation was not found on the server.',
-      404,
-      false
-    );
-  }
-
-  if (response.status === 429) {
-    return new ChatApiError(
-      'AI_RATE_LIMITED',
-      'Rate limit reached. Please wait before sending another request.',
-      429,
-      false
-    );
-  }
-
-  if (response.status === 503) {
-    return new ChatApiError(
-      'AI_UNAVAILABLE',
-      'The AI service is temporarily unavailable. You can retry your request.',
-      503,
-      true
-    );
-  }
-
-  if (response.status === 504) {
-    return new ChatApiError(
-      'AI_TIMEOUT',
-      'The AI response timed out. You can retry your request.',
-      504,
-      true
-    );
-  }
-
-  return new ChatApiError(
-    'HTTP_ERROR',
-    `Server returned status ${response.status} (${response.statusText || 'Request failed'}).`,
-    response.status,
-    false
-  );
-}
-
-// Calls GET /api/health to check if the backend server is reachable
-export async function checkBackendHealth(signal?: AbortSignal): Promise<HealthCheckResponse> {
-  let response: Response;
-
-  try {
-    response = await fetch(`${API_BASE_URL}/health`, {
-      method: 'GET',
-      credentials: 'include',
-      signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') {
-      throw err;
-    }
-    throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Cannot reach the backend server at http://127.0.0.1:8000. Make sure FastAPI is running.',
-      0,
-      true
-    );
-  }
-
-  let parsedBody: unknown = null;
-  try {
-    parsedBody = await response.json();
-  } catch {
-    parsedBody = null;
-  }
-
-  if (!response.ok) {
-    throw buildHttpChatError(response, parsedBody);
-  }
-
-  return parsedBody as HealthCheckResponse;
+export async function checkBackendHealth(
+  signal?: AbortSignal
+): Promise<HealthCheckResponse> {
+  return apiRequest<HealthCheckResponse>('/health', {
+    method: 'GET',
+    noStore: true,
+    signal,
+    networkErrorMessage: 'Cannot reach the backend server. It may still be waking up.',
+  });
 }
 
 export interface SendChatMessageOptions {
-  conversationId?: number;
+  conversationId?: number | null;
+  scope?: ProfileScopeFilter | null;
+  detailLevel?: ChatDetailLevel | null;
   signal?: AbortSignal;
 }
 
-// Sends a text-only JSON message (`{ message, conversation_id? }`) to POST /api/chat
+// Sends clean text + structured scope/detail_level to POST /api/chat
 export async function sendChatMessage(
   messageText: string,
-  optionsOrConversationId?: SendChatMessageOptions | number,
-  legacySignal?: AbortSignal
+  options: SendChatMessageOptions = {}
 ): Promise<ChatResponsePayload> {
-  const options: SendChatMessageOptions =
-    typeof optionsOrConversationId === 'number' || optionsOrConversationId === undefined
-      ? { conversationId: optionsOrConversationId, signal: legacySignal }
-      : optionsOrConversationId;
-
   const trimmedMessage = messageText.trim();
 
   if (!trimmedMessage) {
     throw new ChatApiError(
       'VALIDATION_ERROR',
-      'message: Message cannot be empty or whitespace only.',
+      'Message cannot be empty or whitespace only.',
+      422,
+      false
+    );
+  }
+
+  if (trimmedMessage.length > 4000) {
+    throw new ChatApiError(
+      'VALIDATION_ERROR',
+      'Message exceeds the 4,000 character limit.',
       422,
       false
     );
@@ -212,49 +64,22 @@ export async function sendChatMessage(
     Number.isInteger(options.conversationId) &&
     options.conversationId > 0
       ? options.conversationId
-      : undefined;
+      : null;
 
   const requestBody: ChatRequestPayload = {
     message: trimmedMessage,
-    ...(validConversationId !== undefined ? { conversation_id: validConversationId } : {}),
+    conversation_id: validConversationId,
+    scope: options.scope ?? null,
+    detail_level: options.detailLevel ?? null,
   };
 
-  let response: Response;
+  const data = await apiRequest<Partial<ChatResponsePayload>>('/chat', {
+    method: 'POST',
+    body: requestBody,
+    signal: options.signal,
+    networkErrorMessage: 'Unable to connect to the backend chat service.',
+  });
 
-  try {
-    response = await fetch(`${API_BASE_URL}/chat`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify(requestBody),
-      signal: options.signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') {
-      throw err;
-    }
-    throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Unable to connect to the backend at http://127.0.0.1:8000. Please check if the server is running.',
-      0,
-      true
-    );
-  }
-
-  let parsedBody: unknown = null;
-  try {
-    parsedBody = await response.json();
-  } catch {
-    parsedBody = null;
-  }
-
-  if (!response.ok) {
-    throw buildHttpChatError(response, parsedBody);
-  }
-
-  const data = parsedBody as Partial<ChatResponsePayload>;
   if (
     typeof data?.reply !== 'string' ||
     typeof data?.conversation_id !== 'number' ||
@@ -263,7 +88,7 @@ export async function sendChatMessage(
     throw new ChatApiError(
       'INVALID_RESPONSE',
       'Backend returned an unexpected chat response format.',
-      response.status,
+      500,
       false
     );
   }
@@ -273,7 +98,15 @@ export async function sendChatMessage(
     message_id: data.message_id,
     reply: data.reply,
     role: 'assistant',
-    mode: typeof data.mode === 'string' ? data.mode : 'gemini_flash',
+    mode: typeof data.mode === 'string' ? data.mode : 'multi_agent_rag',
     model: typeof data.model === 'string' ? data.model : data.model ?? null,
+    sources: Array.isArray(data.sources) ? data.sources : [],
+    hero_type: typeof data.hero_type === 'string' ? data.hero_type : null,
+    hero_data:
+      data.hero_data && typeof data.hero_data === 'object' ? data.hero_data : null,
+    cached: Boolean(data.cached),
+    ui_render_directive: data.ui_render_directive ?? null,
+    token_usage: data.token_usage ?? null,
+    finish_reason: typeof data.finish_reason === 'string' ? data.finish_reason : null,
   };
 }

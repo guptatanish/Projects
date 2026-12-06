@@ -1,4 +1,4 @@
-﻿from fastapi import Depends, Request
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -11,7 +11,7 @@ from app.services import auth_service
 
 
 def extract_client_ip(request: Request) -> str:
-    """Resolve client IP without trusting an arbitrary spoofable first X-Forwarded-For hop."""
+    """Resolve client IP safely behind reverse proxies without trusting arbitrary spoofable hops."""
     forwarded_for = request.headers.get("x-forwarded-for")
     if forwarded_for:
         parts = [p.strip() for p in forwarded_for.split(",") if p.strip()]
@@ -26,7 +26,7 @@ def get_current_user(
     request: Request,
     db: Session = Depends(get_db),
 ) -> User:
-    """Resolve the currently authenticated user from the HttpOnly session cookie."""
+    """Resolve and validate the currently authenticated user from the HttpOnly session cookie."""
     token = request.cookies.get(settings.cookie_name)
     if not token:
         raise AppError(
@@ -58,6 +58,19 @@ def get_current_user(
         raise AppError(
             code="UNAUTHORIZED",
             message="Authenticated user no longer exists.",
+            status_code=401,
+        )
+
+    claimed_tv = payload.get("tv")
+    try:
+        claimed_tv_int = int(claimed_tv) if claimed_tv is not None else 1
+    except (TypeError, ValueError):
+        claimed_tv_int = -1
+
+    if claimed_tv_int != int(user.token_version or 1):
+        raise AppError(
+            code="UNAUTHORIZED",
+            message="Session has been revoked. Please log in again.",
             status_code=401,
         )
 

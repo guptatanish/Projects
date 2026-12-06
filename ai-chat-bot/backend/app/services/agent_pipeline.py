@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.errors import AppError, RateLimitExceededError
 from app.services.cache_service import response_cache
 from app.services.gemini_service import GeminiService, gemini_service
+from app.services.ui_directive_agent import generate_ui_render_directive
 from app.services.knowledge_service import (
     format_retrieved_context,
     retrieve_relevant_chunks,
@@ -17,7 +18,17 @@ from app.services.knowledge_service import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_PRIMARY_CHAT_MODEL = "gemini-3.8-flash"
 FALLBACK_CHAT_MODEL = "gemini-3.5-flash-lite"
+
+
+def _resolve_fallback_model(primary_model: str) -> str | None:
+    """Return a distinct fallback Gemini model if available, else None."""
+    configured_router = (settings.gemini_router_model or "").strip()
+    for candidate in (configured_router, FALLBACK_CHAT_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"):
+        if candidate and candidate != primary_model:
+            return candidate
+    return None
 
 
 @dataclass(frozen=True)
@@ -162,14 +173,6 @@ def route_message(
             top_k=top_k_default,
         )
 
-    if has_stack_term:
-        return RouteDecision(
-            intent="skills_stack",
-            section_hint="skills",
-            use_retrieval=True,
-            top_k=top_k_default,
-        )
-
     if any(
         _has_word(normalized, w)
         for w in (
@@ -242,8 +245,9 @@ def _generate_with_fallback(
     current_message: str,
     retrieved_context: str | None,
 ) -> dict[str, Any]:
-    """Synthesize response on configured chat model; fall back to gemini-3.5-flash-lite on 503/429."""
-    primary_model = (settings.gemini_chat_model or FALLBACK_CHAT_MODEL).strip() or FALLBACK_CHAT_MODEL
+    """Synthesize response on configured chat model; fall back to a distinct model on 503/429."""
+    primary_model = (settings.gemini_chat_model or DEFAULT_PRIMARY_CHAT_MODEL).strip() or DEFAULT_PRIMARY_CHAT_MODEL
+    fallback_model = _resolve_fallback_model(primary_model)
     try:
         return gemini_service.generate_reply(
             conversation_history=conversation_history,
@@ -251,20 +255,20 @@ def _generate_with_fallback(
             retrieved_context=retrieved_context,
         )
     except (AppError, RateLimitExceededError) as exc:
-        should_fallback = primary_model != FALLBACK_CHAT_MODEL and (
+        should_fallback = bool(fallback_model) and (
             isinstance(exc, RateLimitExceededError)
             or (isinstance(exc, AppError) and exc.code == "AI_UNAVAILABLE")
         )
-        if should_fallback:
+        if should_fallback and fallback_model:
             logger.warning(
                 "Primary model '%s' failed (%s); falling back to '%s'",
                 primary_model,
                 getattr(exc, "code", type(exc).__name__),
-                FALLBACK_CHAT_MODEL,
+                fallback_model,
             )
             fallback_runner = GeminiService(
                 api_key=gemini_service.api_key,
-                model=FALLBACK_CHAT_MODEL,
+                model=fallback_model,
                 embedding_model=gemini_service.embedding_model,
                 embedding_dimensions=gemini_service.embedding_dimensions,
                 timeout_ms=gemini_service.timeout_ms,
@@ -322,6 +326,12 @@ def run_multi_agent_pipeline(
         current_message=message_text,
         retrieved_context=retrieved_context,
     )
+    ui_render_directive = generate_ui_render_directive(
+        user_message=message_text,
+        assistant_reply=str(synthesis["text"]),
+        route_intent=route.intent,
+        detail_level=detail_level,
+    )
 
     payload: dict[str, Any] = {
         "reply": str(synthesis["text"]),
@@ -339,11 +349,21 @@ def run_multi_agent_pipeline(
         "token_usage": synthesis.get("tokenUsage"),
         "finish_reason": synthesis.get("finishReason"),
         "cached": False,
+        "ui_render_directive": ui_render_directive,
     }
 
     if can_use_cache:
         response_cache.set(cache_key, payload)
 
+    logger.info(
+        "pipeline_complete intent=%s chunks=%s cached=%s model=%s fallback_from=%s directive=%s",
+        route.intent,
+        len(sources),
+        payload["cached"],
+        payload["model"],
+        payload.get("fallback_from"),
+        bool(ui_render_directive),
+    )
     return {
         **payload,
         "route": route,

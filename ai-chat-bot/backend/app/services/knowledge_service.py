@@ -1,10 +1,14 @@
-﻿from sqlalchemy import delete, select
+import re
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.data.profile_knowledge import PROFILE_KNOWLEDGE_CHUNKS
 from app.models.knowledge_chunk import KnowledgeChunk
 from app.services.chunking_service import load_markdown_chunks
 from app.services.gemini_service import gemini_service
+
+MAX_COSINE_DISTANCE = 0.78
+_TOKEN_RE = re.compile(r"[a-z0-9_./-]{3,}")
 
 
 def get_source_knowledge_items() -> list[dict[str, object]]:
@@ -91,6 +95,13 @@ def seed_profile_knowledge(db: Session, *, force_reembed: bool = False) -> int:
     return len(pending_chunks)
 
 
+def _keyword_matches(chunk: KnowledgeChunk, query_terms: list[str]) -> int:
+    if not query_terms:
+        return 0
+    haystack = f"{chunk.title} {chunk.section} {chunk.source_key} {chunk.content}".lower()
+    return sum(1 for term in query_terms if term in haystack)
+
+
 def retrieve_relevant_chunks(
     db: Session,
     query_text: str,
@@ -98,7 +109,7 @@ def retrieve_relevant_chunks(
     top_k: int = 4,
     section_filter: str | None = None,
 ) -> list[KnowledgeChunk]:
-    """Retrieve top-K most similar knowledge chunks from pgvector using cosine distance."""
+    """Retrieve top-K relevant knowledge chunks using pgvector cosine distance + cutoff + keyword boost."""
     cleaned_query = (query_text or "").strip()
     if not cleaned_query or top_k <= 0:
         return []
@@ -107,27 +118,44 @@ def retrieve_relevant_chunks(
         cleaned_query,
         task_type="RETRIEVAL_QUERY",
     )
-    stmt = select(KnowledgeChunk)
-    if section_filter and section_filter != "overview":
-        stmt = stmt.where(KnowledgeChunk.section == section_filter)
-    stmt = stmt.order_by(KnowledgeChunk.embedding.cosine_distance(query_vector)).limit(top_k)
-    results = list(db.scalars(stmt).all())
+    distance_expr = KnowledgeChunk.embedding.cosine_distance(query_vector).label("dist")
 
-    if section_filter and section_filter != "overview" and len(results) < top_k:
-        seen_ids = {row.id for row in results}
-        fallback_stmt = (
-            select(KnowledgeChunk)
-            .order_by(KnowledgeChunk.embedding.cosine_distance(query_vector))
-            .limit(top_k * 2)
-        )
-        for row in db.scalars(fallback_stmt).all():
-            if row.id not in seen_ids:
-                results.append(row)
+    def _run_scored_query(sec: str | None, limit_n: int) -> list[tuple[KnowledgeChunk, float]]:
+        stmt = select(KnowledgeChunk, distance_expr)
+        if sec and sec != "overview":
+            stmt = stmt.where(KnowledgeChunk.section == sec)
+        stmt = stmt.order_by(distance_expr).limit(limit_n)
+        return [(row, float(dist)) for row, dist in db.execute(stmt).all()]
+
+    scored = _run_scored_query(section_filter, max(top_k * 2, 8))
+    filtered = [(row, dist) for row, dist in scored if dist <= MAX_COSINE_DISTANCE]
+
+    if len(filtered) < top_k and section_filter and section_filter != "overview":
+        seen_ids = {row.id for row, _ in filtered}
+        for row, dist in _run_scored_query(None, max(top_k * 3, 12)):
+            if row.id not in seen_ids and dist <= MAX_COSINE_DISTANCE:
+                filtered.append((row, dist))
                 seen_ids.add(row.id)
-            if len(results) >= top_k:
+            if len(filtered) >= top_k:
                 break
 
-    return results
+    if not filtered and scored:
+        # Keep only the single best-matching chunk if even top match is slightly distant
+        best_row, best_dist = scored[0]
+        if best_dist <= 0.90:
+            filtered = [(best_row, best_dist)]
+
+    query_terms = list(dict.fromkeys(_TOKEN_RE.findall(cleaned_query.lower())))
+    if query_terms and len(filtered) > 1:
+        # Boost chunks matching exact terms/identifiers while preserving distance ordering ties
+        filtered.sort(
+            key=lambda pair: (
+                round(pair[1] - min(0.18, 0.04 * _keyword_matches(pair[0], query_terms)), 4),
+                pair[1],
+            )
+        )
+
+    return [row for row, _ in filtered[:top_k]]
 
 
 def format_retrieved_context(chunks: list[KnowledgeChunk]) -> str:

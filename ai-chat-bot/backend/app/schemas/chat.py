@@ -1,6 +1,8 @@
 ﻿from datetime import datetime
 from typing import Any, Literal
 
+from app.schemas.ui_directive import UiRenderDirective
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -94,5 +96,6 @@ class ChatResponse(BaseModel):
     hero_type: str | None = None
     hero_data: dict[str, Any] | None = None
     cached: bool = False
+    ui_render_directive: UiRenderDirective | None = None
     token_usage: dict[str, int | None] | None = None
     finish_reason: str | None = None

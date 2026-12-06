@@ -1,5 +1,6 @@
-﻿from collections import deque
+from collections import deque
 from datetime import datetime, timezone
+import math
 from threading import Lock
 import time
 
@@ -49,10 +50,11 @@ class InMemoryRateLimiter:
             del self._daily_hits[key]
 
     def check_and_record(self, key: str = "default") -> None:
-        """Record a request for `key` or raise RateLimitExceededError if over quota."""
+        """Record a request for `key` or raise RateLimitExceededError with retry_after if over quota."""
         normalized_key = (key or "default").strip() or "default"
         now_mono = time.monotonic()
-        today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        now_dt = datetime.now(timezone.utc)
+        today_utc = now_dt.strftime("%Y-%m-%d")
 
         with self._lock:
             self._prune_stale_locked(now_mono, today_utc)
@@ -63,8 +65,11 @@ class InMemoryRateLimiter:
                 day_count = 0
 
             if day_count >= self.max_requests_per_day:
+                tomorrow_utc = (now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() + 86400.0)
+                secs_left = max(60, int(math.ceil(tomorrow_utc - now_dt.timestamp())))
                 raise RateLimitExceededError(
-                    f"Daily request limit ({self.max_requests_per_day}/day) reached. Please try again tomorrow."
+                    f"Daily request limit ({self.max_requests_per_day}/day) reached. Please try again tomorrow.",
+                    retry_after=secs_left,
                 )
 
             bucket = self._minute_hits.get(normalized_key)
@@ -77,8 +82,11 @@ class InMemoryRateLimiter:
                 bucket.popleft()
 
             if len(bucket) >= self.max_requests_per_minute:
+                oldest_age = now_mono - bucket[0]
+                secs_left = max(1, int(math.ceil(self.window_seconds - oldest_age)))
                 raise RateLimitExceededError(
-                    f"Rate limit exceeded ({self.max_requests_per_minute} requests per minute). Please slow down and try again."
+                    f"Rate limit exceeded ({self.max_requests_per_minute} requests per minute). Please slow down and try again.",
+                    retry_after=secs_left,
                 )
 
             bucket.append(now_mono)

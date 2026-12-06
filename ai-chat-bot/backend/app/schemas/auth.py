@@ -1,11 +1,14 @@
 from datetime import datetime
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
 def _normalize_email(value: str) -> str:
     cleaned = value.strip().lower()
-    if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+    if not _EMAIL_RE.match(cleaned):
         raise ValueError("Please provide a valid email address.")
     return cleaned
 
@@ -51,7 +54,7 @@ class LoginRequest(BaseModel):
 
 
 class UserResponse(BaseModel):
-    """Public serialized representation of an authenticated user (never includes password_hash)."""
+    """Public serialized representation of an authenticated user (never includes password_hash or token_version)."""
 
     model_config = ConfigDict(from_attributes=True)
 

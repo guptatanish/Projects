@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = 768
     gemini_timeout_seconds: float = 30.0
+    gemini_max_output_tokens: int = 1200
     database_url: str = "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/ai_chat_bot"
 
     # Auth & HttpOnly cookie settings
@@ -135,6 +136,14 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Production startup blocked: JWT_SECRET_KEY must be set to a strong secret (>= 32 chars) and must not use the dev placeholder."
                 )
+            if not self.cookie_secure:
+                raise ValueError(
+                    "Production startup blocked: COOKIE_SECURE must be True in production."
+                )
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError(
+                "Invalid cookie configuration: COOKIE_SECURE must be True when COOKIE_SAMESITE='none'."
+            )
         return self
 
     @property

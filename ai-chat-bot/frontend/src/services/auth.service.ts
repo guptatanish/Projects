@@ -1,254 +1,118 @@
-// Phase 5 Auth Service — Cookie-based authentication against FastAPI `/api/auth/*` (`HttpOnly` cookie `ai_chat_bot_session`)
+// Phase 9.6 Auth Service — Option A (HTTPS + HttpOnly SameSite=Lax cookie + no-store fetch)
 
 import type {
-  ApiErrorResponse,
   AuthSessionResponse,
   AuthUser,
   LoginPayload,
   LogoutResponse,
   RegisterPayload,
 } from '../types/chat';
-import { ChatApiError } from './chat.service';
+import { apiRequest, ChatApiError } from './api';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
-
-function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { error?: unknown };
-  if (typeof candidate.error !== 'object' || candidate.error === null) return false;
-  const err = candidate.error as { code?: unknown; message?: unknown };
-  return typeof err.code === 'string' && typeof err.message === 'string';
-}
-
-// Extracts an `AuthUser` from AuthSessionResponse (`{ authenticated: true, user: { ... } }`)
-function extractAuthUser(parsedBody: unknown, status: number): AuthUser {
-  if (typeof parsedBody === 'object' && parsedBody !== null) {
-    const session = parsedBody as Partial<AuthSessionResponse> & Partial<AuthUser>;
-    if (
-      session.user &&
-      typeof session.user === 'object' &&
-      typeof session.user.email === 'string' &&
-      typeof session.user.full_name === 'string'
-    ) {
-      if (session.authenticated === false) {
-        throw new ChatApiError(
-          'UNAUTHORIZED',
-          'Session is not authenticated.',
-          401,
-          false
-        );
-      }
-      return session.user;
-    }
-    if (typeof session.email === 'string' && typeof session.full_name === 'string') {
-      return session as AuthUser;
-    }
-  }
-
-  throw new ChatApiError(
-    'INVALID_RESPONSE',
-    'Backend returned an unexpected authentication session payload.',
-    status,
-    false
-  );
-}
-
-async function throwAuthHttpError(response: Response): Promise<never> {
-  let parsedBody: unknown = null;
-  try {
-    parsedBody = await response.json();
-  } catch {
-    parsedBody = null;
-  }
-
-  if (isApiErrorResponse(parsedBody)) {
+function extractAuthUser(data: AuthSessionResponse | null | undefined): AuthUser {
+  if (!data || !data.authenticated || !data.user || typeof data.user.email !== 'string') {
     throw new ChatApiError(
-      parsedBody.error.code,
-      parsedBody.error.message,
-      response.status,
+      'INVALID_RESPONSE',
+      'Backend returned an unexpected authentication response.',
+      500,
       false
     );
   }
-
-  if (response.status === 401) {
-    throw new ChatApiError(
-      'UNAUTHORIZED',
-      'Authentication required. Please log in to continue.',
-      401,
-      false
-    );
-  }
-
-  if (response.status === 403) {
-    throw new ChatApiError(
-      'FORBIDDEN',
-      'You do not have permission to perform this action.',
-      403,
-      false
-    );
-  }
-
-  throw new ChatApiError(
-    'HTTP_ERROR',
-    `Authentication request failed with status ${response.status} (${response.statusText || 'Error'}).`,
-    response.status,
-    false
-  );
+  return data.user;
 }
 
-// GET /api/auth/me — Checks if an active HttpOnly session cookie (`ai_chat_bot_session`) exists
+// Checks active HttpOnly session cookie via GET /api/auth/me; returns null on 401
 export async function getCurrentUser(signal?: AbortSignal): Promise<AuthUser | null> {
-  let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/auth/me`, {
+    const data = await apiRequest<AuthSessionResponse>('/auth/me', {
       method: 'GET',
-      credentials: 'include',
+      noStore: true,
       signal,
+      networkErrorMessage: 'Unable to verify session with the backend server.',
     });
+    return data?.authenticated && data.user ? data.user : null;
   } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
-    throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Unable to reach authentication service at http://127.0.0.1:8000.',
-      0,
-      true
-    );
+    if (err instanceof ChatApiError && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
+      return null;
+    }
+    throw err;
   }
-
-  // 401 UNAUTHORIZED simply means no active logged-in session yet
-  if (response.status === 401) {
-    return null;
-  }
-
-  if (!response.ok) {
-    await throwAuthHttpError(response);
-  }
-
-  const parsedBody = (await response.json()) as unknown;
-  return extractAuthUser(parsedBody, response.status);
 }
 
-// POST /api/auth/register — Sends { email, full_name, password } and receives HttpOnly session cookie
-export async function registerUser(
-  payload: RegisterPayload,
+// Authenticates via POST /api/auth/login (Option A: JSON body over TLS, cookie set by server)
+export async function loginUser(
+  payload: LoginPayload,
   signal?: AbortSignal
 ): Promise<AuthUser> {
-  const cleanEmail = payload.email.trim();
-  const cleanFullName = payload.full_name.trim();
+  const email = payload.email.trim();
+  const password = payload.password;
 
-  if (!cleanFullName || cleanFullName.length > 120) {
+  if (!email || !password) {
     throw new ChatApiError(
       'VALIDATION_ERROR',
-      'full_name: Full name is required (1–120 characters).',
+      'Email and password are required.',
       422,
       false
     );
   }
 
-  const requestBody: RegisterPayload = {
-    email: cleanEmail,
-    full_name: cleanFullName,
-    password: payload.password,
-  };
+  const data = await apiRequest<AuthSessionResponse>('/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    noStore: true,
+    signal,
+    networkErrorMessage: 'Unable to reach the login service. Please try again.',
+  });
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify(requestBody),
-      signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
-    throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Unable to connect to http://127.0.0.1:8000 while registering.',
-      0,
-      true
-    );
-  }
-
-  if (!response.ok) {
-    await throwAuthHttpError(response);
-  }
-
-  const parsedBody = (await response.json()) as unknown;
-  return extractAuthUser(parsedBody, response.status);
+  return extractAuthUser(data);
 }
 
-// POST /api/auth/login — Authenticates user and sets the HttpOnly `ai_chat_bot_session` cookie
-export async function loginUser(
-  payload: LoginPayload,
+// Registers via POST /api/auth/register (`full_name`: 1-120 chars, `password`: min 8 chars)
+export async function registerUser(
+  payload: RegisterPayload,
   signal?: AbortSignal
 ): Promise<AuthUser> {
-  const requestBody: LoginPayload = {
-    email: payload.email.trim(),
-    password: payload.password,
-  };
+  const email = payload.email.trim();
+  const full_name = payload.full_name.trim();
+  const password = payload.password;
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify(requestBody),
-      signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
+  if (!email) {
+    throw new ChatApiError('VALIDATION_ERROR', 'Email is required.', 422, false);
+  }
+  if (full_name.length < 1 || full_name.length > 120) {
     throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Unable to connect to http://127.0.0.1:8000 while logging in.',
-      0,
-      true
+      'VALIDATION_ERROR',
+      'Full name must be between 1 and 120 characters.',
+      422,
+      false
+    );
+  }
+  if (password.length < 8 || password.length > 128) {
+    throw new ChatApiError(
+      'VALIDATION_ERROR',
+      'Password must be between 8 and 128 characters.',
+      422,
+      false
     );
   }
 
-  if (!response.ok) {
-    await throwAuthHttpError(response);
-  }
+  const data = await apiRequest<AuthSessionResponse>('/auth/register', {
+    method: 'POST',
+    body: { email, full_name, password },
+    noStore: true,
+    signal,
+    networkErrorMessage: 'Unable to reach the registration service. Please try again.',
+  });
 
-  const parsedBody = (await response.json()) as unknown;
-  return extractAuthUser(parsedBody, response.status);
+  return extractAuthUser(data);
 }
 
-// POST /api/auth/logout — Clears the HttpOnly session cookie on the backend
+// Clears the HttpOnly session cookie via POST /api/auth/logout
 export async function logoutUser(signal?: AbortSignal): Promise<LogoutResponse> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-      signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
-    throw new ChatApiError(
-      'NETWORK_ERROR',
-      'Unable to connect to http://127.0.0.1:8000 while logging out.',
-      0,
-      true
-    );
-  }
-
-  if (!response.ok && response.status !== 401) {
-    await throwAuthHttpError(response);
-  }
-
-  if (response.status === 204 || response.status === 401) {
-    return { authenticated: false, message: 'Logged out' };
-  }
-
-  try {
-    return (await response.json()) as LogoutResponse;
-  } catch {
-    return { authenticated: false, message: 'Logged out' };
-  }
+  return apiRequest<LogoutResponse>('/auth/logout', {
+    method: 'POST',
+    noStore: true,
+    signal,
+    networkErrorMessage: 'Unable to reach the logout endpoint.',
+  });
 }

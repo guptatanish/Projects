@@ -1,10 +1,10 @@
-﻿from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import extract_client_ip, get_current_user
 from app.core.config import settings
 from app.core.rate_limit import auth_rate_limiter
-from app.core.security import create_access_token
+from app.core.security import create_access_token, decode_access_token
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -15,12 +15,24 @@ from app.schemas.auth import (
 )
 from app.services import auth_service
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+
+def _set_no_store_headers(response: Response) -> None:
+    """Prevent browsers and intermediaries from caching auth responses."""
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
 
 
-def _set_session_cookie(response: Response, user_id: int) -> None:
+router = APIRouter(
+    prefix="/auth",
+    tags=["auth"],
+    dependencies=[Depends(_set_no_store_headers)],
+)
+
+
+def _set_session_cookie(response: Response, user_id: int, token_version: int = 1) -> None:
     """Attach an HttpOnly JWT session cookie to the HTTP response."""
-    token = create_access_token(subject=user_id)
+    token = create_access_token(subject=user_id, token_version=token_version)
     max_age_seconds = max(60, settings.access_token_expire_minutes * 60)
     response.set_cookie(
         key=settings.cookie_name,
@@ -66,7 +78,7 @@ def register(
         full_name=payload.full_name,
         password=payload.password,
     )
-    _set_session_cookie(response, user.id)
+    _set_session_cookie(response, user.id, token_version=user.token_version)
     return AuthSessionResponse(
         authenticated=True,
         user=UserResponse.model_validate(user),
@@ -91,7 +103,7 @@ def login(
         email=payload.email,
         password=payload.password,
     )
-    _set_session_cookie(response, user.id)
+    _set_session_cookie(response, user.id, token_version=user.token_version)
     return AuthSessionResponse(
         authenticated=True,
         user=UserResponse.model_validate(user),
@@ -102,8 +114,23 @@ def login(
     "/logout",
     status_code=200,
 )
-def logout(response: Response) -> dict[str, bool]:
-    """Clear the session cookie and log out the user."""
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Revoke active session token server-side and clear the HttpOnly session cookie."""
+    raw_token = request.cookies.get(settings.cookie_name)
+    if raw_token:
+        payload = decode_access_token(raw_token)
+        if payload and payload.get("sub"):
+            try:
+                user_id = int(str(payload["sub"]))
+                user = auth_service.get_user_by_id(db, user_id)
+                if user is not None:
+                    auth_service.revoke_user_sessions(db, user)
+            except (TypeError, ValueError):
+                pass
     _clear_session_cookie(response)
     return {"authenticated": False}
 

@@ -1,4 +1,5 @@
 ﻿from datetime import datetime, timezone
+from collections.abc import Callable
 import logging
 
 from sqlalchemy.orm import Session
@@ -34,6 +35,7 @@ def send_chat_message(
     history_limit: int | None = None,
     history_max_chars: int | None = None,
     rate_limit_key: str = "default",
+    is_disconnected: Any = None,
 ) -> dict[str, object]:
     """Persist user and assistant text messages via the lean multi-agent RAG pipeline."""
     existing_conversation: Conversation | None = None
@@ -95,6 +97,14 @@ def send_chat_message(
     conversation.updated_at = datetime.now(timezone.utc)
     db.commit()
 
+    if is_disconnected and is_disconnected():
+        logger.info("Client disconnected before pipeline run on conversation %s", conversation.id)
+        raise AppError(
+            code="CLIENT_DISCONNECTED",
+            message="Client disconnected before response generation completed.",
+            status_code=499,
+        )
+
     pipeline_result = run_multi_agent_pipeline(
         db,
         message_text=message_text,
@@ -103,6 +113,14 @@ def send_chat_message(
         detail_level=detail_level,
     )
 
+    if is_disconnected and is_disconnected():
+        logger.info("Client disconnected before persisting assistant reply on conversation %s", conversation.id)
+        raise AppError(
+            code="CLIENT_DISCONNECTED",
+            message="Client disconnected before response persistence completed.",
+            status_code=499,
+        )
+
     reply_text = str(pipeline_result["reply"])
     model_used = str(pipeline_result["model"])
     mode_used = str(pipeline_result.get("mode") or "multi_agent_rag")
@@ -110,6 +128,7 @@ def send_chat_message(
     hero_type = pipeline_result.get("hero_type")
     hero_data = pipeline_result.get("hero_data")
     cached_flag = bool(pipeline_result.get("cached", False))
+    ui_render_directive = pipeline_result.get("ui_render_directive")
     token_usage = pipeline_result.get("token_usage")
     finish_reason = pipeline_result.get("finish_reason")
 
@@ -119,6 +138,7 @@ def send_chat_message(
         "hero_type": hero_type,
         "hero_data": hero_data,
         "cached": cached_flag,
+        "ui_render_directive": ui_render_directive,
         "finish_reason": finish_reason,
     }
 
@@ -145,6 +165,7 @@ def send_chat_message(
         "hero_type": hero_type,
         "hero_data": hero_data,
         "cached": cached_flag,
+        "ui_render_directive": ui_render_directive,
         "token_usage": token_usage,
         "finish_reason": finish_reason,
     }

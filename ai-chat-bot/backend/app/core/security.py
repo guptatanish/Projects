@@ -8,6 +8,13 @@ from typing import Any
 
 from app.core.config import settings
 
+# Precomputed PBKDF2-HMAC-SHA256 hash so unknown-email logins perform constant-time work
+DUMMY_PASSWORD_HASH = (
+    "pbkdf2_sha256$210000$"
+    "c2FsdF9mb3JfY29uc3RhbnRfdGltZV9sb2dpbg$"
+    "d3a7c9e1b4f6082d5a1c3e7b9f0d2a4c6e8b1d3f5a7c9e1b3d5f7a9c1e3b5d7f"
+)
+
 
 def _b64url_encode(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
@@ -58,10 +65,11 @@ def verify_password(plain_password: str, stored_hash: str) -> bool:
 def create_access_token(
     subject: str | int,
     *,
+    token_version: int = 1,
     expires_minutes: int | None = None,
     extra_claims: dict[str, Any] | None = None,
 ) -> str:
-    """Create a signed compact JWT string with `sub`, `iat`, and `exp` claims."""
+    """Create a signed compact JWT string with `sub`, `tv`, `iat`, and `exp` claims."""
     now = datetime.now(timezone.utc)
     ttl_minutes = (
         settings.access_token_expire_minutes
@@ -73,12 +81,13 @@ def create_access_token(
     header = {"alg": "HS256", "typ": "JWT"}
     payload: dict[str, Any] = {
         "sub": str(subject),
+        "tv": int(token_version),
         "iat": int(now.timestamp()),
         "exp": int(exp_dt.timestamp()),
     }
     if extra_claims:
         for k, v in extra_claims.items():
-            if k not in {"sub", "iat", "exp"}:
+            if k not in {"sub", "tv", "iat", "exp"}:
                 payload[k] = v
 
     encoded_header = _b64url_encode(

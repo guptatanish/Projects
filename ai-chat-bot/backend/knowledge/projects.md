@@ -8,6 +8,7 @@
 ## 2. Enterprise IAM AI Assistant UI (<iam-chatbot>)
 - **Role & Scope:** Embeddable Shadow DOM Web Component supporting Compact Widget and Full Web-App (`?mode=webapp`) modes for enterprise identity and access management workflows.
 - **Tech Stack:** Angular, TypeScript, RxJS, Shadow DOM Web Elements, ECharts, FastAPI BFF, OAuth2/OIDC, OpenShift, Karma/Jasmine.
+- **Multi-Agent Backend (LangGraph & AWS Bedrock):** Orchestrator, Advisor, and Action agents across 200+ S3/Confluence KB docs and 4 apps (>95% accuracy, ~30% faster via Redis caching, ~60% fewer Action Agent input tokens via dynamic prompt/tool loading, AWS Lambda S3 sidecar ingestion, RBAC + priority filtering, 90% SonarQube benchmark).
 - **Key Highlights:** Resolved production blank ECharts rendering inside single-bundle Web Elements; engineered 3-layer protection against async ghost replies across chat switches; built metadata-driven progressive forms calling `/api/lookup` with in-RAM caching for 5,000-10,000+ records; synchronized multi-tab sessions with cross-user cache isolation.
 
 ## 3. Enterprise Ready Design Base (enterprise-ui)

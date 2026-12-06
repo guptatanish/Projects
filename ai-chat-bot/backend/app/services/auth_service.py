@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.core.security import hash_password, verify_password
+from app.core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from app.models.user import User
 
 
@@ -41,6 +41,7 @@ def register_user(
         email=normalized_email,
         full_name=" ".join(full_name.strip().split()),
         password_hash=hash_password(password),
+        token_version=1,
     )
     db.add(user)
     db.commit()
@@ -54,12 +55,23 @@ def authenticate_user(
     email: str,
     password: str,
 ) -> User:
-    """Verify email and password and return the authenticated User."""
+    """Verify email and password in constant time and return the authenticated User."""
     user = get_user_by_email(db, email)
-    if user is None or not verify_password(password, user.password_hash):
+    target_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
+    password_ok = verify_password(password, target_hash)
+    if user is None or not password_ok:
         raise AppError(
             code="INVALID_CREDENTIALS",
             message="Invalid email or password.",
             status_code=401,
         )
+    return user
+
+
+def revoke_user_sessions(db: Session, user: User) -> User:
+    """Increment `token_version` so prior JWTs for `user` are immediately invalidated."""
+    user.token_version = int(user.token_version or 1) + 1
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return user

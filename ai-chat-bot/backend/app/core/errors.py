@@ -17,11 +17,13 @@ class AppError(Exception):
         code: str = "INTERNAL_ERROR",
         message: str = "An unexpected error occurred.",
         status_code: int = 500,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.headers = dict(headers) if headers else {}
 
 
 class RateLimitExceededError(AppError):
@@ -30,12 +32,24 @@ class RateLimitExceededError(AppError):
     def __init__(
         self,
         message: str = "Too many requests. Please wait a moment and try again.",
+        retry_after: int | None = 60,
     ) -> None:
+        extra_headers: dict[str, str] = {}
+        if retry_after is not None and retry_after > 0:
+            extra_headers["Retry-After"] = str(int(retry_after))
         super().__init__(
             code="AI_RATE_LIMITED",
             message=message,
             status_code=429,
+            headers=extra_headers,
         )
+
+
+def _with_request_id(request: Request, response: JSONResponse) -> JSONResponse:
+    req_id = getattr(request.state, "request_id", None)
+    if req_id:
+        response.headers["X-Request-ID"] = str(req_id)
+    return response
 
 
 def _http_status_to_code(status_code: int) -> str:
@@ -67,10 +81,12 @@ def register_exception_handlers(app: FastAPI) -> None:
             exc.code,
             exc.message,
         )
-        return JSONResponse(
+        resp = JSONResponse(
             status_code=exc.status_code,
             content=build_error_payload(exc.code, exc.message),
+            headers=exc.headers or None,
         )
+        return _with_request_id(request, resp)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -90,10 +106,11 @@ def register_exception_handlers(app: FastAPI) -> None:
             request.url.path,
             message,
         )
-        return JSONResponse(
+        resp = JSONResponse(
             status_code=422,
             content=build_error_payload("VALIDATION_ERROR", message),
         )
+        return _with_request_id(request, resp)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_exception(
@@ -106,10 +123,11 @@ def register_exception_handlers(app: FastAPI) -> None:
             if isinstance(exc.detail, str) and exc.detail.strip()
             else "Request could not be processed."
         )
-        return JSONResponse(
+        resp = JSONResponse(
             status_code=exc.status_code,
             content=build_error_payload(code, safe_message),
         )
+        return _with_request_id(request, resp)
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(
@@ -122,10 +140,11 @@ def register_exception_handlers(app: FastAPI) -> None:
             request.url.path,
             exc_info=exc,
         )
-        return JSONResponse(
+        resp = JSONResponse(
             status_code=500,
             content=build_error_payload(
                 "INTERNAL_SERVER_ERROR",
                 "Something went wrong on our side. Please try again.",
             ),
         )
+        return _with_request_id(request, resp)
