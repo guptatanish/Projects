@@ -1,4 +1,4 @@
-// Phase 6 Prompt Composer — Text-only input, scope/filter popover, Markdown preview, and Send/Stop
+// Phase 10 Prompt Composer — Structured scope & detail_level controls, Markdown preview, and Send/Stop
 
 import {
   Fragment,
@@ -9,37 +9,39 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import type { ProfileScopeFilter } from '../types/chat';
+import type { ChatDetailLevel, ProfileScopeFilter } from '../types/chat';
 
 export interface ComposerPreferences {
   scope: ProfileScopeFilter;
-  responseStyle: 'concise' | 'detailed' | 'technical';
-  includeCitations: boolean;
-  strictProfileOnly: boolean;
-  detailLevel: number; // 1 to 5
-  focusDate: string;
+  detailLevel: ChatDetailLevel;
+}
+
+export interface StarterPromptItem {
+  label: string;
+  scope?: ProfileScopeFilter;
 }
 
 interface MessageInputProps {
   value: string;
   onChange: (nextValue: string) => void;
-  onSend: (overridePrompt?: string) => void;
+  onSend: (overridePrompt?: string, scopeOverride?: ProfileScopeFilter) => void;
   onStop: () => void;
   preferences?: ComposerPreferences;
   onChangePreferences?: (next: ComposerPreferences) => void;
   isLoading: boolean;
   isRateLimited?: boolean;
+  rateLimitSecondsLeft?: number;
   isEmptyState?: boolean;
-  starterPrompts?: string[];
+  starterPrompts?: StarterPromptItem[];
   maxLength?: number;
 }
 
 const SCOPE_OPTIONS: { id: ProfileScopeFilter; label: string; hint: string }[] = [
   { id: 'all', label: 'All', hint: 'Full profile' },
-  { id: 'git', label: 'Git', hint: 'Repositories & open source' },
-  { id: 'work', label: 'Work', hint: 'Experience & roles' },
-  { id: 'stack', label: 'Stack', hint: 'Tools & frameworks' },
+  { id: 'projects', label: 'Projects', hint: 'IAM, CV, enterprise-ui & projects' },
+  { id: 'skills', label: 'Skills', hint: 'Tech stack & engineering practices' },
   { id: 'education', label: 'Education', hint: 'Degrees & milestones' },
+  { id: 'overview', label: 'Overview', hint: 'High-level summary' },
 ];
 
 function renderComposerInline(text: string): ReactNode[] {
@@ -156,13 +158,52 @@ export function MessageInput({
   onChangePreferences,
   isLoading,
   isRateLimited = false,
+  rateLimitSecondsLeft = 0,
   isEmptyState = false,
   starterPrompts = [],
   maxLength = 4000,
 }: MessageInputProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [previewMarkdown, setPreviewMarkdown] = useState<boolean>(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState<boolean>(false);
+  const [focusDraft, setFocusDraft] = useState<string>(
+    preferences?.scope && preferences.scope !== 'all' ? preferences.scope : ''
+  );
+
+  // Sync focus input draft when scope changes from buttons/select outside typing
+  useEffect(() => {
+    const nextDraft =
+      preferences?.scope && preferences.scope !== 'all' ? preferences.scope : '';
+    setFocusDraft((prev) => {
+      if (prev.trim().toLowerCase() === nextDraft) return prev;
+      return nextDraft;
+    });
+  }, [preferences?.scope]);
+
+  // Close popover on Escape or outside click
+  useEffect(() => {
+    if (!filterPopoverOpen) return;
+
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFilterPopoverOpen(false);
+      }
+    };
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setFilterPopoverOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [filterPopoverOpen]);
 
   const trimmedLength = value.trim().length;
   const canSend = trimmedLength > 0 && !isLoading && !isRateLimited;
@@ -206,15 +247,28 @@ export function MessageInput({
     });
   };
 
+  const handleFocusInputChange = (raw: string) => {
+    setFocusDraft(raw);
+    const normalized = raw.trim().toLowerCase();
+    if (!normalized) {
+      updatePref('scope', 'all');
+      return;
+    }
+    const matched = SCOPE_OPTIONS.find((s) => s.id === normalized);
+    if (matched) {
+      updatePref('scope', matched.id);
+    }
+  };
+
   return (
-    <div className="w-full max-w-3xl mx-auto relative">
+    <div ref={containerRef} className="w-full max-w-3xl mx-auto relative">
       {/* Scope Button Group + Filter Popover Trigger */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         {preferences && onChangePreferences ? (
           <div
             role="group"
             aria-label="Profile scope filter"
-            className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/90 p-0.5"
+            className="inline-flex flex-wrap items-center rounded-xl border border-slate-200 bg-slate-50/90 p-0.5"
           >
             {SCOPE_OPTIONS.map((opt) => {
               const active = preferences.scope === opt.id;
@@ -246,20 +300,20 @@ export function MessageInput({
             aria-expanded={filterPopoverOpen}
             className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
-            {filterPopoverOpen ? 'Close Filters' : 'Filters & Options'}
+            {filterPopoverOpen ? 'Close Options' : 'Response Options'}
           </button>
         )}
       </div>
 
-      {/* Filter & Preference Popover */}
+      {/* Filter & Detail Level Popover */}
       {filterPopoverOpen && preferences && onChangePreferences && (
         <div
           role="dialog"
-          aria-label="Prompt filters and preferences"
+          aria-label="Response options"
           className="mb-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg text-xs text-slate-800 space-y-3"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <span className="font-semibold text-slate-900">Scope &amp; Response Preferences</span>
+            <span className="font-semibold text-slate-900">Scope &amp; Detail Level</span>
             <button
               type="button"
               onClick={() => setFilterPopoverOpen(false)}
@@ -269,120 +323,54 @@ export function MessageInput({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Select: Response Style */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Select: Detail Level */}
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-slate-600">Response Style</span>
+              <span className="text-[11px] font-medium text-slate-600">Detail Level</span>
               <select
-                value={preferences.responseStyle}
+                value={preferences.detailLevel}
                 onChange={(e) =>
-                  updatePref(
-                    'responseStyle',
-                    e.target.value as ComposerPreferences['responseStyle']
-                  )
+                  updatePref('detailLevel', e.target.value as ChatDetailLevel)
                 }
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
               >
                 <option value="concise">Concise</option>
                 <option value="detailed">Detailed</option>
-                <option value="technical">Technical</option>
               </select>
             </label>
 
-            {/* Combo Box (datalist): Focus Topic / Area */}
+            {/* Combo Box (datalist): Focus Area (preserves partial typing without reset) */}
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-slate-600">Focus Area</span>
+              <span className="text-[11px] font-medium text-slate-600">Focus Scope</span>
               <input
                 type="text"
                 list="profile-focus-suggestions"
-                value={preferences.scope === 'all' ? '' : preferences.scope}
-                onChange={(e) => {
-                  const val = e.target.value.toLowerCase();
-                  const matched = SCOPE_OPTIONS.find((s) => s.id === val)?.id ?? 'all';
-                  updatePref('scope', matched);
+                value={focusDraft}
+                onChange={(e) => handleFocusInputChange(e.target.value)}
+                onBlur={() => {
+                  const normalized = focusDraft.trim().toLowerCase();
+                  const matched = SCOPE_OPTIONS.find((s) => s.id === normalized);
+                  if (matched) {
+                    updatePref('scope', matched.id);
+                    setFocusDraft(matched.id === 'all' ? '' : matched.id);
+                  } else if (!normalized) {
+                    updatePref('scope', 'all');
+                    setFocusDraft('');
+                  } else {
+                    setFocusDraft(preferences.scope === 'all' ? '' : preferences.scope);
+                  }
                 }}
-                placeholder="Type or pick scope..."
+                placeholder="projects, skills, education, overview..."
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
               />
               <datalist id="profile-focus-suggestions">
                 <option value="all" />
-                <option value="git" />
-                <option value="work" />
-                <option value="stack" />
+                <option value="projects" />
+                <option value="skills" />
                 <option value="education" />
+                <option value="overview" />
               </datalist>
             </label>
-
-            {/* Date Picker: Reference Date */}
-            <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-slate-600">Reference Date</span>
-              <input
-                type="date"
-                value={preferences.focusDate}
-                onChange={(e) => updatePref('focusDate', e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-900"
-              />
-            </label>
-          </div>
-
-          {/* Slider: Detail Level */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-600">
-              <span className="font-medium">Detail Depth</span>
-              <span className="font-semibold text-slate-900">{preferences.detailLevel} / 5</span>
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              step={1}
-              value={preferences.detailLevel}
-              onChange={(e) => updatePref('detailLevel', Number(e.target.value))}
-              className="w-full accent-slate-900 cursor-pointer"
-            />
-          </div>
-
-          {/* Radio Group + Toggles / Checkboxes */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
-            <div className="flex items-center gap-3" role="radiogroup" aria-label="Output format">
-              <span className="text-[11px] font-medium text-slate-500">Format:</span>
-              {(['concise', 'detailed'] as const).map((mode) => (
-                <label key={mode} className="inline-flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="output-format-radio"
-                    checked={preferences.responseStyle === mode}
-                    onChange={() => updatePref('responseStyle', mode)}
-                    className="accent-slate-900"
-                  />
-                  <span className="capitalize text-[11px]">{mode}</span>
-                </label>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-4">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={preferences.includeCitations}
-                  onChange={(e) => updatePref('includeCitations', e.target.checked)}
-                  className="accent-slate-900 rounded"
-                />
-                <span className="text-[11px]">Cite sources</span>
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  aria-checked={preferences.strictProfileOnly}
-                  checked={preferences.strictProfileOnly}
-                  onChange={(e) => updatePref('strictProfileOnly', e.target.checked)}
-                  className="accent-slate-900 rounded"
-                />
-                <span className="text-[11px]">Strict profile mode</span>
-              </label>
-            </div>
           </div>
         </div>
       )}
@@ -390,18 +378,18 @@ export function MessageInput({
       {/* Starter Prompt Chips on Empty State */}
       {isEmptyState && starterPrompts.length > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-2 mb-3.5">
-          {starterPrompts.map((promptText) => (
+          {starterPrompts.map((item) => (
             <button
-              key={promptText}
+              key={item.label}
               type="button"
               disabled={isLoading || isRateLimited}
               onClick={() => {
                 setPreviewMarkdown(false);
-                onSend(promptText);
+                onSend(item.label, item.scope);
               }}
               className="px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
             >
-              {promptText}
+              {item.label}
             </button>
           ))}
         </div>
@@ -428,7 +416,7 @@ export function MessageInput({
               onKeyDown={handleKeyDown}
               placeholder={
                 isRateLimited
-                  ? 'Rate limit reached — please wait before sending another question...'
+                  ? `Rate limit active — wait ${rateLimitSecondsLeft}s before sending...`
                   : 'Ask a question or paste Markdown (e.g. **bold**, - list, `code`)...'
               }
               aria-label="Chat message input"
@@ -459,7 +447,7 @@ export function MessageInput({
           <div className="flex items-center gap-3 min-w-0">
             <span className="truncate">
               {isRateLimited
-                ? 'Rate limit active (no automatic retries)'
+                ? `Cooldown: ${rateLimitSecondsLeft}s remaining`
                 : 'Enter to send • Shift + Enter for new line'}
             </span>
           </div>

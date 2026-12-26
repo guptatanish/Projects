@@ -1,4 +1,4 @@
-// Phase 9.6 Types — Locked against frozen Phase 9/9.5 FastAPI backend contract
+// Phase 10 Types — Locked against frozen Phase 10 FastAPI backend contract
 
 export type MessageSenderRole = 'user' | 'assistant';
 
@@ -19,11 +19,10 @@ export type ProfileScopeFilter =
 // Backend POST /api/chat detail_level enum
 export type ChatDetailLevel = 'concise' | 'detailed';
 
-export type MessageRating = 'up' | 'down' | null;
-
 export type KnownApiErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  | 'CSRF_ORIGIN_REJECTED'
   | 'VALIDATION_ERROR'
   | 'CONVERSATION_NOT_FOUND'
   | 'RATE_LIMIT_EXCEEDED'
@@ -88,7 +87,7 @@ export type UiDirectiveComponentType =
 export interface UiDirectiveStep {
   label: string;
   description?: string | null;
-  status?: 'completed' | 'current' | 'upcoming' | null;
+  status?: 'completed' | 'current' | 'upcoming' | (string & {}) | null;
 }
 
 export interface UiDirectiveSection {
@@ -103,22 +102,22 @@ export interface UiDirectiveMetric {
 }
 
 export interface UiDirectiveBlock {
-  component: UiDirectiveComponentType;
-  title: string;
+  component: UiDirectiveComponentType | (string & {});
+  title?: string | null;
   subtitle?: string | null;
   badge?: string | null;
-  items?: string[];
-  columns?: string[];
-  rows?: string[][];
-  steps?: UiDirectiveStep[];
-  sections?: UiDirectiveSection[];
-  metrics?: UiDirectiveMetric[];
+  items?: string[] | null;
+  columns?: string[] | null;
+  rows?: Array<Array<string | number | null>> | null;
+  steps?: UiDirectiveStep[] | null;
+  sections?: UiDirectiveSection[] | null;
+  metrics?: UiDirectiveMetric[] | null;
 }
 
 export interface UiRenderDirective {
   should_render: boolean;
   summary_title?: string | null;
-  blocks?: UiDirectiveBlock[];
+  blocks?: UiDirectiveBlock[] | null;
 }
 
 export interface TokenUsage {
@@ -174,7 +173,6 @@ export interface ConversationSummary {
   title: string;
   created_at: string;
   updated_at: string;
-  is_pinned?: boolean;
 }
 
 export interface CreateConversationPayload {
@@ -226,5 +224,4 @@ export interface ChatMessageItem {
   cached?: boolean;
   finishReason?: string | null;
   uiRenderDirective?: UiRenderDirective | null;
-  rating?: MessageRating;
 }

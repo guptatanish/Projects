@@ -40,7 +40,6 @@ export function mapPersistedMessageToItem(msg: PersistedMessageItem): ChatMessag
     cached: Boolean(meta?.cached),
     finishReason: meta?.finish_reason ?? null,
     uiRenderDirective: meta?.ui_render_directive ?? null,
-    rating: null,
   };
 }
 

@@ -1,24 +1,22 @@
-// Phase 5 Conversation Sidebar — Search, Pin, Rename (PATCH), Delete Confirmation Dialog & Responsive Side Nav / Drawer
+// Phase 10 Conversation Sidebar — Search, Rename (PATCH), Delete Confirmation Dialog & Responsive Side Nav / Drawer
 
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ConversationSummary } from '../types/chat';
 
 interface ConversationSidebarProps {
-  conversations: ConversationSummary[]; // Saved conversations from GET /api/conversations
-  activeConversationId: number | null; // Currently selected conversation ID in PostgreSQL
-  isLoadingList: boolean; // True while fetching the conversation list
-  deletingId: number | null; // ID of conversation currently being deleted via DELETE /api/conversations/{id}
-  renamingId?: number | null; // ID of conversation currently being renamed via PATCH /api/conversations/{id}
-  isMobileDrawer?: boolean; // Renders as a mobile overlay drawer when true
-  onSelectConversation: (conversationId: number) => void; // Switches to a saved thread
-  onNewChat: () => void; // Starts a new conversation
-  onRenameConversation: (conversationId: number, nextTitle: string) => Promise<void> | void; // Calls PATCH /api/conversations/{id}
-  onTogglePinConversation: (conversationId: number) => void; // Toggles pin state for a conversation
-  onDeleteConversation: (conversationId: number) => void; // Deletes a thread and cascades messages
-  onCollapse: () => void; // Collapses the sidebar or closes mobile drawer
+  conversations: ConversationSummary[];
+  activeConversationId: number | null;
+  isLoadingList: boolean;
+  deletingId: number | null;
+  renamingId?: number | null;
+  isMobileDrawer?: boolean;
+  onSelectConversation: (conversationId: number) => void;
+  onNewChat: () => void;
+  onRenameConversation: (conversationId: number, nextTitle: string) => Promise<void> | void;
+  onDeleteConversation: (conversationId: number) => void;
+  onCollapse: () => void;
 }
 
-// Formats ISO `updated_at` from PostgreSQL into a compact label (e.g. "02:39 AM" or "Nov 24")
 function formatUpdatedLabel(isoString: string): string {
   const parsed = new Date(isoString);
   if (Number.isNaN(parsed.getTime())) {
@@ -54,7 +52,6 @@ export function ConversationSidebar({
   onSelectConversation,
   onNewChat,
   onRenameConversation,
-  onTogglePinConversation,
   onDeleteConversation,
   onCollapse,
 }: ConversationSidebarProps) {
@@ -63,11 +60,18 @@ export function ConversationSidebar({
   const [draftTitle, setDraftTitle] = useState<string>('');
   const [pendingDeleteConv, setPendingDeleteConv] = useState<ConversationSummary | null>(null);
 
+  const submittingRenameIdRef = useRef<number | null>(null);
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deleteTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!pendingDeleteConv) return;
+    cancelDeleteBtnRef.current?.focus();
+
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPendingDeleteConv(null);
+        deleteTriggerBtnRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -75,36 +79,40 @@ export function ConversationSidebar({
   }, [pendingDeleteConv]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
-  const filteredConversations = (
-    trimmedQuery
-      ? conversations.filter((conv) =>
-          (conv.title || `Conversation #${conv.id}`).toLowerCase().includes(trimmedQuery)
-        )
-      : conversations
-  ).slice().sort((a, b) => {
-    const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
-    if (pinDiff !== 0) return pinDiff;
-    return 0;
-  });
+  const filteredConversations = trimmedQuery
+    ? conversations.filter((conv) =>
+        (conv.title || `Conversation #${conv.id}`).toLowerCase().includes(trimmedQuery)
+      )
+    : conversations;
 
   const startEditing = (conv: ConversationSummary) => {
+    submittingRenameIdRef.current = null;
     setEditingId(conv.id);
     setDraftTitle(conv.title || `Conversation #${conv.id}`);
   };
 
   const cancelEditing = () => {
+    submittingRenameIdRef.current = null;
     setEditingId(null);
     setDraftTitle('');
   };
 
   const commitRename = async (conversationId: number) => {
+    if (submittingRenameIdRef.current === conversationId) return;
     const cleanTitle = draftTitle.trim();
     if (!cleanTitle) {
       cancelEditing();
       return;
     }
+    submittingRenameIdRef.current = conversationId;
     setEditingId(null);
-    await onRenameConversation(conversationId, cleanTitle);
+    try {
+      await onRenameConversation(conversationId, cleanTitle);
+    } finally {
+      if (submittingRenameIdRef.current === conversationId) {
+        submittingRenameIdRef.current = null;
+      }
+    }
   };
 
   const handleRenameKeyDown = (e: KeyboardEvent<HTMLInputElement>, conversationId: number) => {
@@ -115,6 +123,11 @@ export function ConversationSidebar({
       e.preventDefault();
       cancelEditing();
     }
+  };
+
+  const closeDeleteDialog = () => {
+    setPendingDeleteConv(null);
+    deleteTriggerBtnRef.current?.focus();
   };
 
   const sidebarContent = (
@@ -171,78 +184,47 @@ export function ConversationSidebar({
               const isDeleting = deletingId === conv.id;
               const isRenaming = renamingId === conv.id;
               const isEditing = editingId === conv.id;
+              const displayTitle = conv.title || `Conversation #${conv.id}`;
 
               return (
                 <div
                   key={conv.id}
-                  onClick={() => {
-                    if (!isDeleting && !isEditing) {
-                      onSelectConversation(conv.id);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if ((e.key === 'Enter' || e.key === ' ') && !isDeleting && !isEditing) {
-                      e.preventDefault();
-                      onSelectConversation(conv.id);
-                    }
-                  }}
-                  className={`group flex flex-col gap-1.5 px-3 py-2.5 rounded-xl text-xs cursor-pointer transition-colors ${
+                  className={`group flex flex-col gap-1.5 px-3 py-2.5 rounded-xl text-xs transition-colors ${
                     isActive
                       ? 'bg-white border border-slate-200 text-slate-900 font-medium shadow-2xs'
                       : 'text-slate-700 hover:bg-slate-100 border border-transparent'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          value={draftTitle}
-                          maxLength={200}
-                          autoFocus
-                          aria-label="Rename conversation"
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => setDraftTitle(e.target.value)}
-                          onKeyDown={(e) => handleRenameKeyDown(e, conv.id)}
-                          onBlur={() => void commitRename(conv.id)}
-                          className="w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-500"
-                        />
-                      ) : (
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {conv.is_pinned && (
-                            <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold shrink-0">
-                              Pinned
-                            </span>
-                          )}
-                          <p className="truncate">
-                            {isRenaming
-                              ? 'Renaming...'
-                              : conv.title || `Conversation #${conv.id}`}
-                          </p>
-                        </div>
-                      )}
-
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={draftTitle}
+                      maxLength={200}
+                      autoFocus
+                      aria-label="Rename conversation"
+                      onChange={(e) => setDraftTitle(e.target.value)}
+                      onKeyDown={(e) => handleRenameKeyDown(e, conv.id)}
+                      onBlur={() => void commitRename(conv.id)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-500"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => onSelectConversation(conv.id)}
+                      className="w-full text-left min-w-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <p className="truncate">
+                        {isRenaming ? 'Renaming…' : displayTitle}
+                      </p>
                       <p className="text-[11px] text-slate-400 mt-0.5 font-normal">
                         {formatUpdatedLabel(conv.updated_at)}
                       </p>
-                    </div>
-                  </div>
-
-                  {/* Row Actions: Pin, Rename, Delete */}
-                  <div
-                    className="flex items-center justify-end gap-1.5 pt-0.5 opacity-80 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onTogglePinConversation(conv.id)}
-                      className="px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
-                    >
-                      {conv.is_pinned ? 'Unpin' : 'Pin'}
                     </button>
+                  )}
 
+                  {/* Row Actions: Rename, Delete */}
+                  <div className="flex items-center justify-end gap-1.5 pt-0.5 opacity-80 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button
                       type="button"
                       disabled={isDeleting || isRenaming}
@@ -255,11 +237,14 @@ export function ConversationSidebar({
                     <button
                       type="button"
                       disabled={isDeleting}
-                      onClick={() => setPendingDeleteConv(conv)}
-                      aria-label={`Delete conversation ${conv.title}`}
+                      onClick={(e) => {
+                        deleteTriggerBtnRef.current = e.currentTarget;
+                        setPendingDeleteConv(conv);
+                      }}
+                      aria-label={`Delete conversation ${displayTitle}`}
                       className="px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-40 transition-colors cursor-pointer"
                     >
-                      {isDeleting ? '...' : 'Delete'}
+                      {isDeleting ? '…' : 'Delete'}
                     </button>
                   </div>
                 </div>
@@ -269,12 +254,10 @@ export function ConversationSidebar({
         </div>
       </div>
 
-      {/* Footer Persistence Badge */}
+      {/* Footer Info */}
       <div className="pt-3 mt-2 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
-        <span>PostgreSQL History</span>
-        <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-medium">
-          Phase 5
-        </span>
+        <span>Saved Threads</span>
+        <span className="text-slate-400">Synced</span>
       </div>
 
       {/* Delete Confirmation Dialog */}
@@ -284,7 +267,7 @@ export function ConversationSidebar({
           aria-modal="true"
           aria-labelledby="delete-conv-dialog-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
-          onClick={() => setPendingDeleteConv(null)}
+          onClick={closeDeleteDialog}
         >
           <div
             className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
@@ -299,15 +282,16 @@ export function ConversationSidebar({
             <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
               This will permanently remove{' '}
               <span className="font-medium text-slate-900">
-                "{pendingDeleteConv.title || `Conversation #${pendingDeleteConv.id}`}"
+                &ldquo;{pendingDeleteConv.title || `Conversation #${pendingDeleteConv.id}`}&rdquo;
               </span>{' '}
-              and all its persisted messages.
+              and all its messages.
             </p>
 
             <div className="mt-4 flex items-center justify-end gap-2">
               <button
+                ref={cancelDeleteBtnRef}
                 type="button"
-                onClick={() => setPendingDeleteConv(null)}
+                onClick={closeDeleteDialog}
                 className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 Cancel

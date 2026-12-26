@@ -1,0 +1,13 @@
+
+# Environment secrets
+.env
+**/.env
+!**/.env.example
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Frontend build and caches
+ai-chat-bot/frontend/dist/
+**/node_modules/

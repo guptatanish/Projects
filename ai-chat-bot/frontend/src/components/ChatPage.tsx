@@ -1,15 +1,13 @@
-// Phase 6 Main Chat View — Text-only chat, auth cookies, 401/403 ownership handling, PATCH rename, Banner & Toast
+// Phase 10 Main Chat Workspace — Modular orchestrator with clean structured chat payloads,
+// thread-switch AbortController guard, timed 429 cooldown, and Option A cookie session handling.
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  getCurrentUser,
-  loginUser,
-  logoutUser,
-  registerUser,
-} from '../services/auth.service';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCurrentUser, logoutUser } from '../services/auth.service';
 import {
   ChatApiError,
   checkBackendHealth,
+  DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS,
+  isBackendHealthy,
   sendChatMessage,
 } from '../services/chat.service';
 import {
@@ -23,42 +21,39 @@ import {
 } from '../services/conversation.service';
 import type {
   AuthUser,
+  ChatDetailLevel,
   ChatMessageItem,
   ConversationSummary,
-  MessageRating,
+  ProfileScopeFilter,
 } from '../types/chat';
+import { AuthView } from './AuthView';
+import { ChatAlertBanner, type BannerAlertState } from './ChatAlertBanner';
+import { ChatEmptyState, ChatLoadingSkeleton } from './ChatEmptyState';
+import { ChatHeader, type BackendStatus } from './ChatHeader';
 import { ConversationSidebar } from './ConversationSidebar';
 import { MessageInput, type ComposerPreferences } from './MessageInput';
 import { MessageList } from './MessageList';
+import { Toast, type ToastState, type ToastTone } from './Toast';
 
-const STARTER_PROMPTS = [
-  'Tell me about my personal Git projects and tech stack',
-  'Summarize my work experience and engineering practices',
-  'Share my education and key technical milestones',
+const STARTER_PROMPTS: { label: string; scope?: ProfileScopeFilter }[] = [
+  {
+    label: 'Walk me through the IAM AI Assistant multi-agent backend architecture',
+    scope: 'projects',
+  },
+  {
+    label: 'Summarize Tanish’s core tech stack, projects, and engineering practices',
+    scope: 'skills',
+  },
+  {
+    label: 'Share education background and key technical milestones',
+    scope: 'education',
+  },
 ];
 
 const DEFAULT_PREFERENCES: ComposerPreferences = {
   scope: 'all',
-  responseStyle: 'detailed',
-  includeCitations: true,
-  strictProfileOnly: false,
-  detailLevel: 3,
-  focusDate: new Date().toISOString().slice(0, 10),
+  detailLevel: 'detailed',
 };
-
-interface BannerAlertState {
-  code: string;
-  message: string;
-  severity: 'rate-limit' | 'error' | 'info';
-  retryPrompt?: string;
-  retryConversationId?: number | null;
-}
-
-interface ToastState {
-  id: number;
-  message: string;
-  tone: 'success' | 'warning' | 'error';
-}
 
 function formatCurrentTime(): string {
   return new Date().toLocaleTimeString([], {
@@ -78,15 +73,9 @@ function isRateLimitError(code: string, status?: number): boolean {
 export function ChatPage() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [authFullName, setAuthFullName] = useState<string>('');
-  const [authEmail, setAuthEmail] = useState<string>('');
-  const [authPassword, setAuthPassword] = useState<string>('');
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isSubmittingAuth, setIsSubmittingAuth] = useState<boolean>(false);
+  const [authBannerError, setAuthBannerError] = useState<string | null>(null);
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [pinnedIds, setPinnedIds] = useState<number[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [inputText, setInputText] = useState<string>('');
@@ -98,62 +87,70 @@ export function ChatPage() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [renamingId, setRenamingId] = useState<number | null>(null);
-  const [isRateLimited, setIsRateLimited] = useState<boolean>(false);
+  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number>(0);
   const [bannerAlert, setBannerAlert] = useState<BannerAlertState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>(
-    'checking'
-  );
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking');
 
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const threadAbortRef = useRef<AbortController | null>(null);
+  const threadRequestSeqRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback(
-    (message: string, tone: ToastState['tone'] = 'success') => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      const nextId = Date.now();
-      setToast({ id: nextId, message, tone });
-      toastTimerRef.current = window.setTimeout(() => {
-        setToast((prev) => (prev?.id === nextId ? null : prev));
-      }, 2800);
-    },
-    []
-  );
+  const isRateLimited = rateLimitSecondsLeft > 0;
+
+  const showToast = useCallback((message: string, tone: ToastTone = 'success') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const nextId = Date.now();
+    setToast({ id: nextId, message, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev?.id === nextId ? null : prev));
+    }, 3000);
+  }, []);
 
   useEffect(() => {
     return () => {
+      chatAbortRef.current?.abort();
+      threadAbortRef.current?.abort();
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
 
-  const handleUnauthorizedSession = useCallback(
-    (reason?: string) => {
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-      setIsLoading(false);
-      setCurrentUser(null);
-      setConversations([]);
-      setActiveConversationId(null);
-      setMessages([]);
-      setAuthError(reason || 'Session expired or unauthorized. Please log in again.');
-      setBannerAlert({
-        code: 'UNAUTHORIZED',
-        message: reason || 'Please sign in to access your private conversations.',
-        severity: 'error',
-      });
-    },
-    []
-  );
+  // Live 1-second countdown for 429 Retry-After lockout
+  useEffect(() => {
+    if (rateLimitSecondsLeft <= 0) return;
+
+    const timer = window.setInterval(() => {
+      setRateLimitSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [rateLimitSecondsLeft]);
+
+  const handleUnauthorizedSession = useCallback((reason?: string) => {
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    threadAbortRef.current?.abort();
+    threadAbortRef.current = null;
+    setIsLoading(false);
+    setIsLoadingMessages(false);
+    setCurrentUser(null);
+    setConversations([]);
+    setActiveConversationId(null);
+    setMessages([]);
+    setBannerAlert(null);
+    setAuthBannerError(reason || 'Session expired. Please sign in again.');
+  }, []);
 
   const runHealthCheck = useCallback(async () => {
     setBackendStatus('checking');
     try {
-      await checkBackendHealth();
-      setBackendStatus('online');
+      const health = await checkBackendHealth();
+      setBackendStatus(isBackendHealthy(health) ? 'online' : 'degraded');
     } catch {
       setBackendStatus('offline');
     }
@@ -165,16 +162,28 @@ export function ChatPage() {
     return items;
   }, []);
 
+  // Guarded with AbortController + monotonic request counter to prevent fast-switch overwrites
   const loadConversationThread = useCallback(
     async (conversationId: number) => {
+      threadAbortRef.current?.abort();
+      const controller = new AbortController();
+      threadAbortRef.current = controller;
+      const reqSeq = ++threadRequestSeqRef.current;
+
       setIsLoadingMessages(true);
       setBannerAlert(null);
+
       try {
-        const detail = await getConversationDetail(conversationId);
+        const detail = await getConversationDetail(conversationId, controller.signal);
+        if (reqSeq !== threadRequestSeqRef.current) return;
+
         setActiveConversationId(detail.id);
         setMessages(detail.messages.map(mapPersistedMessageToItem));
         setBackendStatus('online');
       } catch (error: unknown) {
+        if ((error as Error)?.name === 'AbortError' || reqSeq !== threadRequestSeqRef.current) {
+          return;
+        }
         if (error instanceof ChatApiError) {
           if (error.code === 'NETWORK_ERROR') {
             setBackendStatus('offline');
@@ -187,6 +196,7 @@ export function ChatPage() {
             code: error.code,
             message: error.message,
             severity: 'error',
+            requestId: error.requestId,
           });
         } else {
           setBannerAlert({
@@ -196,13 +206,15 @@ export function ChatPage() {
           });
         }
       } finally {
-        setIsLoadingMessages(false);
+        if (reqSeq === threadRequestSeqRef.current) {
+          setIsLoadingMessages(false);
+        }
       }
     },
     [handleUnauthorizedSession]
   );
 
-  // Initial boot: check backend health + verify active session cookie via GET /api/auth/me
+  // Initial boot: check health + active HttpOnly session cookie via GET /api/auth/me
   useEffect(() => {
     void runHealthCheck();
 
@@ -213,7 +225,6 @@ export function ChatPage() {
         const user = await getCurrentUser();
         if (cancelled) return;
         setCurrentUser(user);
-        setBackendStatus('online');
 
         if (user) {
           setIsLoadingList(true);
@@ -223,19 +234,7 @@ export function ChatPage() {
             setConversations(list);
 
             if (list.length > 0) {
-              const firstId = list[0].id;
-              setActiveConversationId(firstId);
-              setIsLoadingMessages(true);
-              try {
-                const detail = await getConversationDetail(firstId);
-                if (!cancelled) {
-                  setMessages(detail.messages.map(mapPersistedMessageToItem));
-                }
-              } finally {
-                if (!cancelled) {
-                  setIsLoadingMessages(false);
-                }
-              }
+              await loadConversationThread(list[0].id);
             }
           } finally {
             if (!cancelled) {
@@ -258,29 +257,16 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [runHealthCheck]);
+  }, [runHealthCheck, loadConversationThread]);
 
-  const handleAuthSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAuthError(null);
-    setIsSubmittingAuth(true);
-
-    try {
-      const user =
-        authMode === 'login'
-          ? await loginUser({ email: authEmail, password: authPassword })
-          : await registerUser({
-              email: authEmail,
-              full_name: authFullName,
-              password: authPassword,
-            });
-
+  const handleAuthSuccess = useCallback(
+    async (user: AuthUser, mode: 'login' | 'register') => {
       setCurrentUser(user);
-      setAuthPassword('');
+      setAuthBannerError(null);
       setBannerAlert(null);
       setBackendStatus('online');
       showToast(
-        authMode === 'login'
+        mode === 'login'
           ? `Signed in as ${user.full_name || user.email}`
           : `Account created for ${user.full_name || user.email}`,
         'success'
@@ -299,46 +285,53 @@ export function ChatPage() {
       } finally {
         setIsLoadingList(false);
       }
-    } catch (error: unknown) {
-      if (error instanceof ChatApiError) {
-        setAuthError(error.message);
-      } else {
-        setAuthError('Authentication failed. Please check your credentials and try again.');
-      }
-    } finally {
-      setIsSubmittingAuth(false);
-    }
-  };
+    },
+    [loadConversationThread, showToast]
+  );
 
   const handleLogout = async () => {
     try {
       await logoutUser();
     } catch {
-      // Proceed with clearing local session state even if network call fails
+      // Clear local session state even if network call fails
     }
-    handleUnauthorizedSession('You have been logged out.');
-    showToast('Signed out', 'success');
+    handleUnauthorizedSession('You have been signed out.');
+    showToast('Signed out', 'info');
   };
 
-  const handleStop = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
+  const handleStop = useCallback(() => {
+    if (!chatAbortRef.current) return;
+    chatAbortRef.current.abort();
+    chatAbortRef.current = null;
     setIsLoading(false);
-  };
+    showToast('Generation stopped', 'info');
+
+    // Re-sync with persisted thread if one already exists
+    if (activeConversationId !== null) {
+      void loadConversationThread(activeConversationId);
+    }
+  }, [activeConversationId, loadConversationThread, showToast]);
 
   const handleNewChat = () => {
-    handleStop();
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    threadAbortRef.current?.abort();
+    threadAbortRef.current = null;
+    setIsLoading(false);
+    setIsLoadingMessages(false);
     setActiveConversationId(null);
     setMessages([]);
     setInputText('');
     setBannerAlert(null);
-    setIsRateLimited(false);
     setMobileDrawerOpen(false);
   };
 
   const handleCreateExplicitConversation = async () => {
-    handleStop();
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    setIsLoading(false);
     setBannerAlert(null);
+
     try {
       const created = await createConversation('New Chat');
       await refreshConversationList();
@@ -356,6 +349,7 @@ export function ChatPage() {
           code: error.code,
           message: error.message,
           severity: 'error',
+          requestId: error.requestId,
         });
       }
     }
@@ -363,8 +357,12 @@ export function ChatPage() {
 
   const handleSelectConversation = (conversationId: number) => {
     setMobileDrawerOpen(false);
-    if (conversationId === activeConversationId && messages.length > 0) return;
-    handleStop();
+    if (conversationId === activeConversationId && messages.length > 0 && !isLoadingMessages) {
+      return;
+    }
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    setIsLoading(false);
     void loadConversationThread(conversationId);
   };
 
@@ -387,23 +385,13 @@ export function ChatPage() {
           code: error.code,
           message: error.message,
           severity: 'error',
+          requestId: error.requestId,
         });
         showToast(error.message, 'error');
       }
     } finally {
       setRenamingId(null);
     }
-  };
-
-  const handleTogglePinConversation = (conversationId: number) => {
-    setPinnedIds((prev) => {
-      const exists = prev.includes(conversationId);
-      const next = exists
-        ? prev.filter((id) => id !== conversationId)
-        : [...prev, conversationId];
-      showToast(exists ? 'Conversation unpinned' : 'Conversation pinned to top', 'success');
-      return next;
-    });
   };
 
   const handleDeleteConversation = async (conversationId: number) => {
@@ -413,14 +401,12 @@ export function ChatPage() {
 
     try {
       await deleteConversation(conversationId);
-      setPinnedIds((prev) => prev.filter((id) => id !== conversationId));
       const updatedList = await refreshConversationList();
       showToast('Conversation deleted', 'success');
 
       if (activeConversationId === conversationId) {
         if (updatedList.length > 0) {
-          const nextId = updatedList[0].id;
-          await loadConversationThread(nextId);
+          await loadConversationThread(updatedList[0].id);
         } else {
           setActiveConversationId(null);
           setMessages([]);
@@ -439,6 +425,7 @@ export function ChatPage() {
           code: error.code,
           message: error.message,
           severity: 'error',
+          requestId: error.requestId,
         });
         showToast(error.message, 'error');
       } else {
@@ -453,68 +440,51 @@ export function ChatPage() {
     }
   };
 
-  const handleRateMessage = (messageId: string, rating: MessageRating) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === messageId ? { ...m, rating } : m))
-    );
-    if (rating) {
-      showToast(
-        rating === 'up' ? 'Marked response as helpful' : 'Marked response as needs work',
-        'success'
-      );
-    }
-  };
-
-  const composePromptWithPreferences = (rawText: string): string => {
-    const parts: string[] = [];
-    if (preferences.scope !== 'all') {
-      parts.push(`[Scope: ${preferences.scope.toUpperCase()}]`);
-    }
-    if (preferences.responseStyle !== 'detailed' || preferences.detailLevel !== 3) {
-      parts.push(`[Style: ${preferences.responseStyle}, Depth: ${preferences.detailLevel}/5]`);
-    }
-    if (preferences.strictProfileOnly) {
-      parts.push('[Strict Profile Grounding: true]');
-    }
-    if (!parts.length) return rawText;
-    return `${parts.join(' ')}\n${rawText}`;
-  };
-
-  // Sends text-only JSON message to POST /api/chat
-  const handleSend = async (
-    overridePrompt?: string,
-    targetConversationId?: number | null
-  ) => {
-    const rawTextToSend = (overridePrompt ?? inputText).trim();
+  // Sends clean text + structured scope/detail_level to POST /api/chat (no prompt prefix mutation)
+  const handleSend = async (options?: {
+    promptOverride?: string;
+    targetConversationId?: number | null;
+    scopeOverride?: ProfileScopeFilter;
+    detailLevelOverride?: ChatDetailLevel;
+    isRetry?: boolean;
+  }) => {
+    const rawTextToSend = (options?.promptOverride ?? inputText).trim();
     if (!rawTextToSend || isLoading || isRateLimited) return;
 
-    const textToSend =
-      overridePrompt === undefined ? composePromptWithPreferences(rawTextToSend) : rawTextToSend;
     const conversationIdToUse =
-      targetConversationId !== undefined ? targetConversationId : activeConversationId;
+      options?.targetConversationId !== undefined
+        ? options.targetConversationId
+        : activeConversationId;
+    const scopeToUse = options?.scopeOverride ?? preferences.scope;
+    const detailLevelToUse = options?.detailLevelOverride ?? preferences.detailLevel;
 
     setBannerAlert(null);
 
-    const userMessage: ChatMessageItem = {
-      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      conversationId: conversationIdToUse ?? undefined,
-      role: 'user',
-      text: rawTextToSend,
-      createdAt: formatCurrentTime(),
-    };
+    if (!options?.isRetry) {
+      const userMessage: ChatMessageItem = {
+        id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        conversationId: conversationIdToUse ?? undefined,
+        role: 'user',
+        text: rawTextToSend,
+        createdAt: formatCurrentTime(),
+      };
+      setMessages((prev) => [...prev, userMessage]);
 
-    setMessages((prev) => [...prev, userMessage]);
-    if (overridePrompt === undefined) {
-      setInputText('');
+      if (options?.promptOverride === undefined) {
+        setInputText('');
+      }
     }
+
     setIsLoading(true);
 
     const controller = new AbortController();
-    abortControllerRef.current = controller;
+    chatAbortRef.current = controller;
 
     try {
-      const response = await sendChatMessage(textToSend, {
+      const response = await sendChatMessage(rawTextToSend, {
         conversationId: conversationIdToUse ?? undefined,
+        scope: scopeToUse,
+        detailLevel: detailLevelToUse,
         signal: controller.signal,
       });
 
@@ -529,7 +499,10 @@ export function ChatPage() {
         createdAt: formatCurrentTime(),
         mode: response.mode,
         model: response.model,
-        rating: null,
+        sources: response.sources,
+        cached: response.cached,
+        finishReason: response.finish_reason ?? null,
+        uiRenderDirective: response.ui_render_directive ?? null,
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -555,13 +528,15 @@ export function ChatPage() {
         }
 
         if (isRateLimitError(error.code, error.status)) {
-          setIsRateLimited(true);
+          const cooldown = error.retryAfterSeconds ?? DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS;
+          setRateLimitSecondsLeft(cooldown);
           setBannerAlert({
             code: error.code || 'AI_RATE_LIMITED',
             message: error.message,
             severity: 'rate-limit',
+            requestId: error.requestId,
           });
-          showToast('Rate limit reached (429 AI_RATE_LIMITED)', 'warning');
+          showToast(`Rate limit reached. Try again in ${cooldown}s.`, 'warning');
           return;
         }
 
@@ -569,8 +544,11 @@ export function ChatPage() {
           code: error.code,
           message: error.message,
           severity: 'error',
+          requestId: error.requestId,
           retryPrompt: error.retryable ? rawTextToSend : undefined,
           retryConversationId: error.retryable ? conversationIdToUse : null,
+          retryScope: error.retryable ? scopeToUse : undefined,
+          retryDetailLevel: error.retryable ? detailLevelToUse : undefined,
         });
         showToast(error.message, 'error');
       } else {
@@ -581,147 +559,23 @@ export function ChatPage() {
         });
       }
     } finally {
-      abortControllerRef.current = null;
+      chatAbortRef.current = null;
       setIsLoading(false);
     }
   };
 
-  const decoratedConversations: ConversationSummary[] = conversations.map((conv) => ({
-    ...conv,
-    is_pinned: pinnedIds.includes(conv.id) || Boolean(conv.is_pinned),
-  }));
-
-  const activeConversation = decoratedConversations.find(
-    (c) => c.id === activeConversationId
-  );
+  const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const isEmptyChat = messages.length === 0 && !isLoading && !isLoadingMessages;
 
-  if (isCheckingAuth) {
+  if (isCheckingAuth || !currentUser) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-slate-50 text-slate-600 text-xs">
-        Verifying session cookie...
-      </div>
-    );
-  }
-
-  if (!currentUser) {
-    return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 px-4 py-10 text-slate-900">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700">
-                Phase 8 • Cookie Auth
-              </span>
-              <h1 className="text-lg font-semibold text-slate-900 mt-2">
-                {authMode === 'login' ? 'Sign in to your workspace' : 'Create your account'}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Sessions are stored in an <code className="font-mono">HttpOnly</code> cookie (
-                <code className="font-mono">ai_chat_bot_session</code>).
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-1 mb-4 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setAuthError(null);
-              }}
-              className={`py-1.5 rounded-lg transition-colors cursor-pointer ${
-                authMode === 'login'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setAuthError(null);
-              }}
-              className={`py-1.5 rounded-lg transition-colors cursor-pointer ${
-                authMode === 'register'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Register
-            </button>
-          </div>
-
-          {authError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
-            >
-              {authError}
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleAuthSubmit(e)} className="space-y-3.5 text-xs">
-            {authMode === 'register' && (
-              <label className="flex flex-col gap-1">
-                <span className="font-medium text-slate-700">Full Name</span>
-                <input
-                  type="text"
-                  required
-                  minLength={1}
-                  maxLength={120}
-                  value={authFullName}
-                  onChange={(e) => setAuthFullName(e.target.value)}
-                  placeholder="Tanish Gupta"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-                />
-              </label>
-            )}
-
-            <label className="flex flex-col gap-1">
-              <span className="font-medium text-slate-700">Email</span>
-              <input
-                type="email"
-                required
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-medium text-slate-700">Password</span>
-              <input
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-              />
-            </label>
-
-            <button
-              type="submit"
-              disabled={isSubmittingAuth}
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              {isSubmittingAuth
-                ? authMode === 'login'
-                  ? 'Signing in...'
-                  : 'Creating account...'
-                : authMode === 'login'
-                  ? 'Sign In'
-                  : 'Create Account'}
-            </button>
-          </form>
-        </div>
-      </div>
+      <AuthView
+        isCheckingAuth={isCheckingAuth}
+        backendStatus={backendStatus}
+        initialError={authBannerError}
+        onRetryHealth={() => void runHealthCheck()}
+        onAuthSuccess={handleAuthSuccess}
+      />
     );
   }
 
@@ -729,12 +583,15 @@ export function ChatPage() {
     <MessageInput
       value={inputText}
       onChange={setInputText}
-      onSend={(promptOverride) => void handleSend(promptOverride)}
+      onSend={(promptOverride, scopeOverride) =>
+        void handleSend({ promptOverride, scopeOverride })
+      }
       onStop={handleStop}
       preferences={preferences}
       onChangePreferences={setPreferences}
       isLoading={isLoading}
       isRateLimited={isRateLimited}
+      rateLimitSecondsLeft={rateLimitSecondsLeft}
       isEmptyState={isEmptyChat}
       starterPrompts={STARTER_PROMPTS}
     />
@@ -745,7 +602,7 @@ export function ChatPage() {
       {sidebarOpen && (
         <div className="hidden md:block h-full">
           <ConversationSidebar
-            conversations={decoratedConversations}
+            conversations={conversations}
             activeConversationId={activeConversationId}
             isLoadingList={isLoadingList}
             deletingId={deletingId}
@@ -753,7 +610,6 @@ export function ChatPage() {
             onSelectConversation={handleSelectConversation}
             onNewChat={handleNewChat}
             onRenameConversation={handleRenameConversation}
-            onTogglePinConversation={handleTogglePinConversation}
             onDeleteConversation={(id) => void handleDeleteConversation(id)}
             onCollapse={() => setSidebarOpen(false)}
           />
@@ -762,7 +618,7 @@ export function ChatPage() {
 
       {mobileDrawerOpen && (
         <ConversationSidebar
-          conversations={decoratedConversations}
+          conversations={conversations}
           activeConversationId={activeConversationId}
           isLoadingList={isLoadingList}
           deletingId={deletingId}
@@ -771,185 +627,67 @@ export function ChatPage() {
           onSelectConversation={handleSelectConversation}
           onNewChat={handleNewChat}
           onRenameConversation={handleRenameConversation}
-          onTogglePinConversation={handleTogglePinConversation}
           onDeleteConversation={(id) => void handleDeleteConversation(id)}
           onCollapse={() => setMobileDrawerOpen(false)}
         />
       )}
 
       <main className="flex-1 flex flex-col min-w-0 h-full bg-white">
-        <header className="h-14 shrink-0 border-b border-slate-200/80 px-4 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              className="md:hidden px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              Menu
-            </button>
+        <ChatHeader
+          title={activeConversation?.title || 'Portfolio & Knowledge Assistant'}
+          backendStatus={backendStatus}
+          userDisplayName={currentUser.full_name || currentUser.email}
+          sidebarOpen={sidebarOpen}
+          onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          onNewThread={() => void handleCreateExplicitConversation()}
+          onCheckHealth={() => void runHealthCheck()}
+          onLogout={() => void handleLogout()}
+        />
 
-            {!sidebarOpen && (
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="hidden md:inline-flex px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                Chats
-              </button>
-            )}
-
-            <h1 className="text-sm font-semibold text-slate-900 truncate">
-              {activeConversation?.title || 'Personal Profile & Knowledge Assistant'}
-            </h1>
-
-            <span className="hidden lg:inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700">
-              Phase 8 • Multi-Agent RAG
-            </span>
-
-            <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                backendStatus === 'online'
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : backendStatus === 'offline'
-                    ? 'bg-rose-100 text-rose-800'
-                    : 'bg-slate-200 text-slate-700'
-              }`}
-            >
-              {backendStatus}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline text-[11px] text-slate-500 max-w-40 truncate">
-              {currentUser.full_name || currentUser.email}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => void handleCreateExplicitConversation()}
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              New Thread
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void runHealthCheck()}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              Health
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              Logout
-            </button>
-          </div>
-        </header>
-
-        {bannerAlert && (
-          <div
-            role="alert"
-            className={`shrink-0 border-b px-4 py-2.5 ${
-              bannerAlert.severity === 'rate-limit'
-                ? 'border-amber-200 bg-amber-50'
-                : 'border-rose-200 bg-rose-50'
-            }`}
-          >
-            <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div
-                className={
-                  bannerAlert.severity === 'rate-limit'
-                    ? 'text-amber-950'
-                    : 'text-rose-900'
-                }
-              >
-                <span className="font-semibold mr-1.5">[{bannerAlert.code}]</span>
-                <span>{bannerAlert.message}</span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {bannerAlert.retryPrompt && !isRateLimited && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleSend(
-                        bannerAlert.retryPrompt,
-                        bannerAlert.retryConversationId
-                      )
-                    }
-                    className="px-2.5 py-1 rounded-md bg-slate-900 text-white font-medium hover:bg-slate-800 cursor-pointer"
-                  >
-                    Retry
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBannerAlert(null);
-                    if (isRateLimitError(bannerAlert.code)) {
-                      setIsRateLimited(false);
-                    }
-                  }}
-                  className="font-medium underline opacity-80 hover:opacity-100 cursor-pointer"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ChatAlertBanner
+          alert={bannerAlert}
+          rateLimitSecondsLeft={rateLimitSecondsLeft}
+          onRetry={
+            bannerAlert?.retryPrompt
+              ? () =>
+                  void handleSend({
+                    promptOverride: bannerAlert.retryPrompt,
+                    targetConversationId: bannerAlert.retryConversationId,
+                    scopeOverride: bannerAlert.retryScope,
+                    detailLevelOverride: bannerAlert.retryDetailLevel,
+                    isRetry: true,
+                  })
+              : undefined
+          }
+          onDismiss={() => setBannerAlert(null)}
+        />
 
         {isLoadingMessages ? (
-          <div className="flex-1 flex items-center justify-center px-4 text-xs text-slate-500">
-            Loading persisted conversation...
-          </div>
+          <ChatLoadingSkeleton />
         ) : isEmptyChat ? (
-          <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
-            <div className="max-w-xl w-full text-center mb-5">
-              <p className="text-2xl font-semibold tracking-tight text-slate-900">
-                Ask anything about your profile
-              </p>
-              <p className="text-sm text-slate-500 mt-1.5">
-                Cookie-authenticated threads and PostgreSQL history powered by Gemini Flash.
-              </p>
-            </div>
-
-            {composer}
-          </div>
+          <ChatEmptyState composer={composer} />
         ) : (
           <>
             <MessageList
               messages={messages}
               isLoading={isLoading}
-              onRateMessage={handleRateMessage}
               onCopySuccess={(label) => showToast(label, 'success')}
             />
 
-            <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3">
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 pt-3 pb-2">
               {composer}
+              <p className="mt-1.5 text-center text-[11px] text-slate-400">
+                Responses are grounded in Tanish Gupta&apos;s portfolio knowledge base.
+              </p>
             </div>
           </>
         )}
 
-        {toast && (
-          <div
-            key={toast.id}
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-5 right-5 z-50 rounded-xl border border-slate-800 bg-slate-900 text-white px-4 py-2.5 text-xs font-medium shadow-lg"
-          >
-            {toast.message}
-          </div>
-        )}
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
       </main>
     </div>
   );
 }
 
-// Re-export timestamp helper for convenience if needed elsewhere
 export { formatMessageTimestamp };

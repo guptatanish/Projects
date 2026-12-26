@@ -41,7 +41,7 @@ PROFILE_KNOWLEDGE_CHUNKS: list[ProfileKnowledgeChunk] = [
         "section": "projects",
         "content": (
             "ai-chat-bot is a personal profile and knowledge assistant pairing a React, TypeScript, "
-            "and Vite frontend (consuming enterprise-ui) with a FastAPI and PostgreSQL/pgvector "
+            "and Vite frontend (styled with Tailwind CSS) with a FastAPI and PostgreSQL/pgvector "
             "backend designed for lightweight execution on constrained memory budgets."
         ),
     },

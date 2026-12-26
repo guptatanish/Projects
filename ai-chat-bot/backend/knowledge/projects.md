@@ -18,8 +18,8 @@
 
 ## 4. Personal Profile & Knowledge RAG Chatbot (ai-chat-bot)
 - **Role & Scope:** Full-stack text-only portfolio RAG assistant deployed on Vercel Hobby, Render Free, and Neon Free PostgreSQL.
-- **Tech Stack:** React, TypeScript, Vite, Tailwind CSS, `enterprise-ui`, Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL (`pgvector`), Google GenAI SDK (`gemini-embedding-001`, Gemini Flash).
-- **Key Highlights:** HttpOnly JWT cookie authentication with strict conversation ownership checks, per-user/IP rate limiting, two-phase DB transaction hygiene, 768-dim L2-normalized `pgvector` retrieval over sanitized Markdown knowledge docs, TTL response caching, and a lean multi-agent pipeline with dynamic `enterprise-ui` render directives.
+- **Tech Stack:** React, TypeScript, Vite, Tailwind CSS, Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL (`pgvector`), Google GenAI SDK (`gemini-embedding-001`, Gemini Flash).
+- **Key Highlights:** HttpOnly JWT cookie authentication with strict conversation ownership checks, per-user/IP rate limiting, two-phase DB transaction hygiene, 768-dim L2-normalized `pgvector` retrieval over sanitized Markdown knowledge docs, TTL response caching, and a lean multi-agent pipeline with dynamic structured UI render directives.
 
 ## 5. Real-Time 1v1 Video Application Prototype (Roast Battle)
 - **Role & Scope:** Full-stack real-time 1v1 live video matchmaking, audience tug-of-war voting, and admin moderation prototype (focused on frontend architecture and real-time integration).

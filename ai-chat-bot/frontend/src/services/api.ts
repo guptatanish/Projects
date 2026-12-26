@@ -1,4 +1,4 @@
-// Phase 9.6 Shared API Client — Relative `/api` base, credentials: 'include', no-store auth support & unified error handling
+// Phase 10 Shared API Client — Relative `/api` base, credentials: 'include', no-store auth support & unified error handling
 
 import type { ApiErrorResponse } from '../types/chat';
 
@@ -32,13 +32,15 @@ export class ChatApiError extends Error {
   public readonly status: number;
   public readonly retryable: boolean;
   public readonly retryAfterSeconds?: number;
+  public readonly requestId?: string;
 
   constructor(
     code: string,
     message: string,
     status = 0,
     retryable?: boolean,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    requestId?: string
   ) {
     super(message);
     this.name = 'ChatApiError';
@@ -46,6 +48,7 @@ export class ChatApiError extends Error {
     this.status = status;
     this.retryable = retryable ?? RETRYABLE_ERROR_CODES.has(code);
     this.retryAfterSeconds = retryAfterSeconds;
+    this.requestId = requestId;
   }
 }
 
@@ -69,6 +72,8 @@ function parseRetryAfterSeconds(response: Response): number {
 }
 
 export function buildHttpApiError(response: Response, parsedBody: unknown): ChatApiError {
+  const requestId = response.headers.get('X-Request-ID')?.trim() || undefined;
+
   if (isApiErrorResponse(parsedBody)) {
     const { code, message } = parsedBody.error;
 
@@ -77,7 +82,9 @@ export function buildHttpApiError(response: Response, parsedBody: unknown): Chat
         code || 'UNAUTHORIZED',
         message || 'Authentication required. Please sign in again.',
         response.status,
-        false
+        false,
+        undefined,
+        requestId
       );
     }
 
@@ -86,7 +93,9 @@ export function buildHttpApiError(response: Response, parsedBody: unknown): Chat
         code || 'FORBIDDEN',
         message || 'You do not have permission to access this resource.',
         response.status,
-        false
+        false,
+        undefined,
+        requestId
       );
     }
 
@@ -100,11 +109,12 @@ export function buildHttpApiError(response: Response, parsedBody: unknown): Chat
         message || 'Rate limit reached. Please wait before trying again.',
         response.status,
         false,
-        parseRetryAfterSeconds(response)
+        parseRetryAfterSeconds(response),
+        requestId
       );
     }
 
-    return new ChatApiError(code, message, response.status);
+    return new ChatApiError(code, message, response.status, undefined, undefined, requestId);
   }
 
   switch (response.status) {
@@ -113,28 +123,36 @@ export function buildHttpApiError(response: Response, parsedBody: unknown): Chat
         'UNAUTHORIZED',
         'Authentication required. Please sign in to continue.',
         401,
-        false
+        false,
+        undefined,
+        requestId
       );
     case 403:
       return new ChatApiError(
         'FORBIDDEN',
         'You do not have permission to access this conversation.',
         403,
-        false
+        false,
+        undefined,
+        requestId
       );
     case 404:
       return new ChatApiError(
         'NOT_FOUND',
         'Requested resource was not found on the server.',
         404,
-        false
+        false,
+        undefined,
+        requestId
       );
     case 422:
       return new ChatApiError(
         'VALIDATION_ERROR',
         'Please check your input and try again.',
         422,
-        false
+        false,
+        undefined,
+        requestId
       );
     case 429:
       return new ChatApiError(
@@ -142,35 +160,44 @@ export function buildHttpApiError(response: Response, parsedBody: unknown): Chat
         'Rate limit reached. Please wait before sending another request.',
         429,
         false,
-        parseRetryAfterSeconds(response)
+        parseRetryAfterSeconds(response),
+        requestId
       );
     case 502:
       return new ChatApiError(
         'BAD_GATEWAY',
         'The upstream server is waking up or temporarily unreachable. Please retry.',
         502,
-        true
+        true,
+        undefined,
+        requestId
       );
     case 503:
       return new ChatApiError(
         'AI_UNAVAILABLE',
         'The AI service is temporarily unavailable. You can retry your request.',
         503,
-        true
+        true,
+        undefined,
+        requestId
       );
     case 504:
       return new ChatApiError(
         'AI_TIMEOUT',
         'The request timed out while waiting for the server. You can retry.',
         504,
-        true
+        true,
+        undefined,
+        requestId
       );
     default:
       return new ChatApiError(
         'HTTP_ERROR',
         `Server returned status ${response.status} (${response.statusText || 'Request failed'}).`,
         response.status,
-        false
+        false,
+        undefined,
+        requestId
       );
   }
 }
