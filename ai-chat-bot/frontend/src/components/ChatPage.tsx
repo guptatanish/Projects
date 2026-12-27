@@ -35,6 +35,17 @@ import { MessageInput, type ComposerPreferences } from './MessageInput';
 import { MessageList } from './MessageList';
 import { Toast, type ToastState, type ToastTone } from './Toast';
 
+export interface QueuedChatPrompt {
+  id: number;
+  text: string;
+  scope?: ProfileScopeFilter;
+}
+
+interface ChatPageProps {
+  queuedPrompt?: QueuedChatPrompt | null;
+  onConsumeQueuedPrompt?: () => void;
+}
+
 const STARTER_PROMPTS: { label: string; scope?: ProfileScopeFilter }[] = [
   {
     label: 'Walk me through the IAM AI Assistant multi-agent backend architecture',
@@ -70,7 +81,10 @@ function isRateLimitError(code: string, status?: number): boolean {
   );
 }
 
-export function ChatPage() {
+export function ChatPage({
+  queuedPrompt = null,
+  onConsumeQueuedPrompt,
+}: ChatPageProps = {}) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [authBannerError, setAuthBannerError] = useState<string | null>(null);
@@ -98,6 +112,16 @@ export function ChatPage() {
   const toastTimerRef = useRef<number | null>(null);
 
   const isRateLimited = rateLimitSecondsLeft > 0;
+
+  // Apply prompts handed off from Overview / Enterprise UI pages into the composer
+  useEffect(() => {
+    if (!queuedPrompt) return;
+    setInputText(queuedPrompt.text);
+    if (queuedPrompt.scope) {
+      setPreferences((prev) => ({ ...prev, scope: queuedPrompt.scope! }));
+    }
+    onConsumeQueuedPrompt?.();
+  }, [queuedPrompt, onConsumeQueuedPrompt]);
 
   const showToast = useCallback((message: string, tone: ToastTone = 'success') => {
     if (toastTimerRef.current !== null) {
@@ -306,7 +330,6 @@ export function ChatPage() {
     setIsLoading(false);
     showToast('Generation stopped', 'info');
 
-    // Re-sync with persisted thread if one already exists
     if (activeConversationId !== null) {
       void loadConversationThread(activeConversationId);
     }
@@ -598,7 +621,7 @@ export function ChatPage() {
   );
 
   return (
-    <div className="h-screen w-full flex bg-white text-slate-900 overflow-hidden relative">
+    <div className="h-full w-full flex bg-white text-slate-900 overflow-hidden relative">
       {sidebarOpen && (
         <div className="hidden md:block h-full">
           <ConversationSidebar
