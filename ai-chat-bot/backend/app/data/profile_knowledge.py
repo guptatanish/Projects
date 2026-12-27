@@ -1,4 +1,4 @@
-﻿from typing import TypedDict
+from typing import TypedDict
 
 
 class ProfileKnowledgeChunk(TypedDict):
@@ -17,10 +17,10 @@ PROFILE_KNOWLEDGE_CHUNKS: list[ProfileKnowledgeChunk] = [
         "section": "overview",
         "content": (
             "Tanish Gupta is a software developer based in Bengaluru, India. "
-            "He works on a React and TypeScript monorepo project covering data tables "
-            "for AI for ARD, pull requests, unit tests, linting, and pipelines, and conducts "
-            "technical interviews for React and TypeScript testing roles covering DOM behavior, "
-            "useEffect, test writing, and Node package management."
+            "He works on React and TypeScript monorepo architectures covering pull requests, "
+            "unit tests, linting, and CI/CD pipelines, and conducts technical interviews for "
+            "React and TypeScript roles covering DOM behavior, useEffect, test writing, "
+            "and Node package management."
         ),
     },
     {
@@ -46,24 +46,14 @@ PROFILE_KNOWLEDGE_CHUNKS: list[ProfileKnowledgeChunk] = [
         ),
     },
     {
-        "source_key": "project_roast_battle",
-        "chunk_index": 0,
-        "title": "1v1 Video Roast Battle Prototype",
-        "section": "projects",
-        "content": (
-            "Built a real-time 1v1 video web platform prototype using FastAPI, Socket.IO, Redis, "
-            "WebRTC signaling, and JWT authentication."
-        ),
-    },
-    {
         "source_key": "tech_stack",
         "chunk_index": 0,
         "title": "Core Technical Stack",
         "section": "skills",
         "content": (
-            "Primary engineering stack includes React, TypeScript, Vite, Next.js, Tailwind CSS, "
-            "Node.js, Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL with pgvector, Docker, "
-            "WSL 2, and Git."
+            "Primary engineering stack includes React, TypeScript, Angular, Vite, Tailwind CSS, "
+            "Node.js, Python, FastAPI, LangGraph, SQLAlchemy, Alembic, PostgreSQL with pgvector, "
+            "Docker, WSL 2, and Git."
         ),
     },
     {

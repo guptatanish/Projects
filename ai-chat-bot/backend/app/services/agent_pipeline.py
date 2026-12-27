@@ -39,6 +39,7 @@ class RouteDecision:
     section_hint: str | None
     use_retrieval: bool
     top_k: int
+    include_education: bool = False
 
 
 def _has_word(text: str, word: str) -> bool:
@@ -125,12 +126,10 @@ def route_message(
             "enterprise ui",
             "ai-chat-bot",
             "ai chat bot",
-            "roast battle",
             "project",
             "projects",
             "component library",
             "storybook",
-            "webrtc",
             "iam",
             "iam-chatbot",
             "iam-ai-assistant",
@@ -157,6 +156,48 @@ def route_message(
         )
     )
 
+    has_education_term = any(
+        _has_word(normalized, w)
+        for w in (
+            "education",
+            "university",
+            "graphic era",
+            "geu",
+            "inventorium",
+            "dehradun",
+            "college",
+            "degree",
+            "sgpa",
+            "cgpa",
+            "academic",
+            "school",
+            "incubation",
+            "tbi-geu",
+        )
+    )
+    is_broad_sweep = any(
+        _has_word(normalized, w)
+        for w in (
+            "everything",
+            "all things",
+            "complete",
+            "full profile",
+            "comprehensive",
+            "overall profile",
+        )
+    )
+
+    if (has_education_term and (has_project_term or has_stack_term)) or (
+        is_broad_sweep and not cleaned_scope
+    ):
+        return RouteDecision(
+            intent="profile_overview",
+            section_hint=None,
+            use_retrieval=True,
+            top_k=max(6, top_k_default),
+            include_education=True,
+        )
+
     if has_stack_term and not has_project_term:
         return RouteDecision(
             intent="skills_stack",
@@ -173,19 +214,7 @@ def route_message(
             top_k=top_k_default,
         )
 
-    if any(
-        _has_word(normalized, w)
-        for w in (
-            "education",
-            "university",
-            "graphic era",
-            "geu",
-            "inventorium",
-            "dehradun",
-            "college",
-            "degree",
-        )
-    ):
+    if has_education_term:
         return RouteDecision(
             intent="education",
             section_hint="education",
@@ -222,6 +251,19 @@ def retrieve_agent_context(
             prioritized = [c for c in chunks if c.section == route.section_hint]
             others = [c for c in chunks if c.section != route.section_hint]
             chunks = prioritized + others
+
+        if route.include_education and not any(c.section == "education" for c in chunks):
+            edu_chunks = retrieve_relevant_chunks(
+                db,
+                "Tanish Gupta education university SGPA school academic background",
+                top_k=2,
+                section_filter="education",
+            )
+            seen_ids = {c.id for c in chunks}
+            for ec in edu_chunks:
+                if ec.id not in seen_ids:
+                    chunks.append(ec)
+                    seen_ids.add(ec.id)
 
         sources = [
             {

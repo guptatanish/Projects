@@ -1,8 +1,8 @@
-# Enterprise AI Platform — Multizone Computer Vision Framework (cv-platform-ui / libs/cvf)
+# Enterprise AI Platform — Multizone Computer Vision Framework (CVF)
 
-An enterprise visual pipeline builder, bidirectional schema adapter engine, deterministic spatial transformation suite, and real-time/historical execution output viewer housed within the libs/cvf domain library of the Enterprise AI Platform (cv-platform-ui) Nx monorepo and mounted at /computervision.
+An enterprise visual pipeline builder, bidirectional schema adapter engine, deterministic spatial transformation suite, and real-time/historical execution output viewer housed within the CVF domain library of the Enterprise AI Platform (cv-platform-ui) Nx monorepo and mounted at /computervision.
 
-Engineered to enterprise corporate UI and code-quality standards for the V2 Multi-Zone ($N \times M$) Computer Vision Architecture, the framework empowers computer vision engineers and operational analysts to visually author, validate, execute, and audit multi-region video and image analytics workflows (up to 15 spatial zones × 5 CV capabilities) without manually crafting OpenCV/PyTorch backend JSON configurations.
+Engineered to enterprise corporate UI and code-quality standards for the V2 Multi-Zone (N x M) Computer Vision Architecture, the framework empowers computer vision engineers and operational analysts to visually author, validate, execute, and audit multi-region video and image analytics workflows (up to 15 spatial zones × 5 CV capabilities) without manually crafting OpenCV/PyTorch backend JSON configurations.
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@ Known Limitations & Future Roadmap
 
 Enterprise computer vision workflows combine media ingestion, spatial lens/frame preprocessing, deep-learning object detection, multi-object tracking, geometric Region-of-Interest (ROI) rules, visual overlays, and asynchronous telemetry streaming. Maintaining these pipelines across build-time authoring and runtime inspection introduces three critical challenges:
 
-Complex $N \times M$ Spatial Orchestration: Upgrading single-zone video analytics to support multiple concurrent geometries (polygons, rectangles, directional lines, inclusion/exclusion masks, and inverse zones) paired with multiple CV actions (ALERT, COUNT, ANONYMISE) per zone requires strict state synchronization and graph dependency management.
+Complex N x M Spatial Orchestration: Upgrading single-zone video analytics to support multiple concurrent geometries (polygons, rectangles, directional lines, inclusion/exclusion masks, and inverse zones) paired with multiple CV actions (ALERT, COUNT, ANONYMISE) per zone requires strict state synchronization and graph dependency management.
 
 Non-Commutative Spatial Coordinate Drift: Spatial operations (crop, resize, rotate, flip, fisheye) are mathematically non-commutative—rotating a frame before cropping extracts completely different pixels than cropping raw coordinates first and rotating the extracted patch. Misaligned operation ordering or CSS container transforms cause "floating zones," mirrored HUD text, and double-rotated offsets between configuration canvases, OpenCV inference, and output video players.
 
@@ -42,7 +42,7 @@ Visual Pipeline Authoring (features/pipelines): Combines a React Flow (@xyflow/r
 
 Modular Zustand State & Graph Lifecycle Engines (store/): Separates volatile node UI edits (CanvasUIStore), keyframe/transform memory (ReaderStore), catalog caching (TemplatesStore), and execution state (TestRunStore) from graph traversal (graphTraversalEngine.ts), backend hydration (hydrationEngine.ts), and destructive downstream state resets (wipeEngine.ts).
 
-Bidirectional Schema Adapter Layer (adapters/): Decouples React UI state from Python backend contracts through unit-tested node adapters and a master graph compiler (pipelineExporter.ts $\rightarrow$ seq_data), enforcing canonical preprocessing order (crop → resize → rotate → flip → fisheye).
+Bidirectional Schema Adapter Layer (adapters/): Decouples React UI state from Python backend contracts through unit-tested node adapters and a master graph compiler (pipelineExporter.ts -> seq_data), enforcing canonical preprocessing order (crop → resize → rotate → flip → fisheye).
 
 Synchronized Execution Viewer & Inverse SVG Projection (features/execution): Streams S3/SSE progress and frame-indexed JSONL telemetry (OutputStep.tsx), plays raw video completely flat without CSS matrix distortion (MediaOutputView.tsx), and projects processed-space geometries back onto raw video coordinates via exact reverse math (Un-Resize → Un-Flip → Un-Rotate → Un-Crop → Screen Scale in VideoOverlay.tsx).
 
@@ -132,7 +132,7 @@ Synchronized Execution Viewer & Inverse SVG Projection (features/execution): Str
 └───────────────────────────────────────────────────────────────────────────────────┘
 
 ```
-### 2.2 Monorepo & libs/cvf Directory Layout
+### 2.2 Monorepo & CVF Architecture Layout
 
 ```
 cv-platform-ui/
@@ -439,7 +439,7 @@ Headless Baking & Input Frame Drop (ImageProcessingInputPanel.tsx): Executes an 
 
 Post-Inference Output Formatting (ImageProcessingPanel.tsx, imageProcessingOutputAdapter.ts): Aspect-ratio-locked output resizing ([["resize", [width, height]]], defaulting to 1920×1080) and mutually exclusive output sampling via FPS (fps: "60", datadump_interval: "0") or Time Interval (UI seconds converted to millisecond strings in datadump_interval with fps: "0").
 
-### 3.4 Multi-Zone ($N \times M$) Konva Editor & Spatial Action Binding (–150, 450, 500)
+### 3.4 Multi-Zone (N x M) Konva Editor & Spatial Action Binding (–150, 450, 500)
 
 Interactive Konva Surface (ZoneCanvas.tsx, ZoneProperties.tsx): Supports drawing, vertex reshaping, zoom/pan navigation, undo/redo/reset history, and bidirectional Zone List highlighting across up to 15 spatial zones × 5 CV actions per node.
 
@@ -484,14 +484,14 @@ Scales seamlessly across standard (DEFAULT), 2K (min-[2560px]:), and 4K (min-[38
 | Category | Technology / Package | Architectural Role |
 | --- | --- | --- |
 | Core Framework | React 18.x, TypeScript, react-router-dom | Component architecture, custom hooks, strict static contracts & view routing |
-| Monorepo & Bundler | Nx Workspace, Vite (@vitejs/plugin-react) | Modular library boundaries (apps/studio, libs/cvf, etc.) & fast ESM HMR on port 4200 |
+| Monorepo & Bundler | Nx Workspace, Vite (@vitejs/plugin-react) | Modular library boundaries (modular workspace packages including CVF) & fast ESM HMR on port 4200 |
 | Design System & Styling | @enterprise/components-react, @enterprise/icons/react, @cv-platform/shared-ui, Tailwind CSS | Enterprise UI primitives (Modal, Tabs, Slider, Spinner, ProgressBar, NumericInput) & 2K/4K responsive styling |
 | Graph & Canvas Engines | @xyflow/react (React Flow), konva, react-konva | Interactive node-based pipeline graph & multi-zone ROI vector drawing editor |
 | Browser Graphics APIs | WebGL 1.0 (GLSL), HTML5 2D <canvas>, <svg> | GPU radial fisheye unwrapping, keyframe extraction/baking & live vector video overlays |
 | Client State Management | Zustand | Modular stores (CanvasUIStore, PipelineStore, ComponentsStore, ReaderStore, TemplatesStore, TestRunStore, NotificationStore) |
 | Server State & Tables | @tanstack/react-query, @tanstack/react-table, zod | Async API caching/mutations, headless RunHistory table & nullish-safe runtime schema validation |
 | Auth, Streaming & Cloud | react-oidc-context, Browser EventSource, @microsoft/fetch-event-source, AWS S3 | OIDC Bearer JWT auth, live frame metadata SSE streaming & presigned S3 media/JSONL I/O |
-| Testing & Quality Gates | vitest, @testing-library/react, @testing-library/user-event, JSDOM, ESLint, SonarQube, Jenkins | Unit/component spec suites, Cognitive Complexity ($\le 15$) enforcement & automated CI/CD |
+| Testing & Quality Gates | vitest, @testing-library/react, @testing-library/user-event, JSDOM, ESLint, SonarQube, Jenkins | Unit/component spec suites, Cognitive Complexity (<= 15) enforcement & automated CI/CD |
 
 ## 5. Prerequisites, Installation, Testing & Git Workflows
 
@@ -547,11 +547,11 @@ npx nx test cvf
 
 # Run individual adapter or component spec files via Vitest
 
-npx vitest run libs/cvf/src/lib/features/pipelines/components/adapters/overlayAdapter.spec.ts
+npx vitest run CVF features/pipelines/components/adapters/overlayAdapter.spec.ts
 
-npx vitest run libs/cvf/src/lib/features/execution/components/RunPipelineSteps/VideoOverlay.spec.tsx
+npx vitest run CVF features/execution/components/RunPipelineSteps/VideoOverlay.spec.tsx
 
-# Run ESLint static analysis on libs/cvf
+# Run ESLint static analysis on CVF
 
 npx nx lint cvf
 
@@ -610,7 +610,7 @@ git reset "HEAD~1"
 ### 6.1 Environment Variables & Core Endpoints
 
 ```
-# .env configuration consumed by libs/cvf/src/lib/core/api/api.ts
+# .env configuration consumed by CVF core/api/api.ts
 
 VITE_API_BASE_URL=https://<cvf-backend-host>/api
 
@@ -623,7 +623,7 @@ VITE_SSE_BASE_URL=https://<cvf-backend-host>/sse
 | /services | GET | Loads available CV services (z.array(ServiceSchema).nullish().transform(...)) |
 | /templates | GET | Loads pre-configured pipeline templates |
 | /usecases | GET | Loads saved user usecases and workflow configurations |
-| /workflows/url/{usecaseId}.png?folder=keyframes | GET $\rightarrow$ POST | Retrieves presigned S3 URL + fields (Bearer <oidc_token>), followed by FormData keyframe upload |
+| /workflows/url/{usecaseId}.png?folder=keyframes | GET -> POST | Retrieves presigned S3 URL + fields (Bearer <oidc_token>), followed by FormData keyframe upload |
 | /percentage & Historical / SSE Endpoints | GET / SSE | Polls 3s live run completion %, streams live frame JSONL (connectSSE), & backfills frame gaps (fetchHistorical) |
 
 ### 6.2 Module Operational Constants
@@ -701,9 +701,9 @@ Runtime Execution Config (img_proc.pre & RuntimeTransforms): During execution, t
 
 ### 7.1 End-to-End Operator UI Workflow
 
-Ingest Media & Capture Keyframe: Open a usecase in UsecaseDetailsView $\rightarrow$ Build tab $\rightarrow$ select InputConfigNode. Upload an image (< 10 MB) or H.264 MP4 (< 100 MB), scrub KeyframeModal to capture a reference frame, and click Update to persist the keyframe to S3.
+Ingest Media & Capture Keyframe: Open a usecase in UsecaseDetailsView -> Build tab -> select InputConfigNode. Upload an image (< 10 MB) or H.264 MP4 (< 100 MB), scrub KeyframeModal to capture a reference frame, and click Update to persist the keyframe to S3.
 
-Preprocess Frame (Optional): Open ImageProcessingNode (Input) $\rightarrow$ click Transform Image (TransformModal). Apply Crop, Rotate, Flip, Resize, or Unwrap Image (Fisheye) in any click order $\rightarrow$ Save $\rightarrow$ configure Frame Drop if needed $\rightarrow$ Update (confirming downstream reset if zones/detectors already exist).
+Preprocess Frame (Optional): Open ImageProcessingNode (Input) -> click Transform Image (TransformModal). Apply Crop, Rotate, Flip, Resize, or Unwrap Image (Fisheye) in any click order -> Save -> configure Frame Drop if needed -> Update (confirming downstream reset if zones/detectors already exist).
 
 Configure Detection, Tracking & Multi-Zone Rules: Select model & classes in ObjectDetectorNode, enable ObjectTrackerNode for cross-frame ID persistence, draw up to 15 Polygon/Rectangle/Line/Mask/Inverse zones on the baked keyframe in ZoneConfigNode, bind ALERT / COUNT / ANONYMISE triggers in EventAnalysisNode, toggle visual styles in OverlayNode, and select output formats in ImageProcessingOutput & OutputConfigNode.
 
@@ -799,13 +799,13 @@ downloadPipelineJSON(storeState, 'cvf-pipeline-config.json', 'pipeline-123');
 ```
 ### 7.4 Worked Mathematical Trace (VideoOverlay.mapCoordinate)
 
-Given a 1280×720 raw video with crop (tlbr: [100, 100, 500, 300] $\rightarrow$ rawCropX = 100, rawCropY = 100, cropW = 400, cropH = 200), rotate: 90° CW (rotCropW = 200, rotCropH = 400), flipX: true, and a processed-space point (bx = 50, by = 50):
+Given a 1280×720 raw video with crop (tlbr: [100, 100, 500, 300] -> rawCropX = 100, rawCropY = 100, cropW = 400, cropH = 200), rotate: 90° CW (rotCropW = 200, rotCropH = 400), flipX: true, and a processed-space point (bx = 50, by = 50):
 
 Un-Resize (1:1): cx = 50, cy = 50
 
 Un-Flip (flipX): cx = rotCropW - cx = 200 - 50 = 150, cy = 50
 
-Un-Rotate (90° CW $\rightarrow$ unRx = cy, unRy = cropH - cx): unRx = 50, unRy = 200 - 150 = 50
+Un-Rotate (90° CW -> unRx = cy, unRy = cropH - cx): unRx = 50, unRy = 200 - 150 = 50
 
 Un-Crop (+ rawCropX, + rawCropY): cx = 50 + 100 = 150, cy = 50 + 100 = 150 in raw 1280×720 coordinates, then projected to screen pixels via (cx / 1280 * activeWidth, cy / 720 * activeHeight).
 
@@ -829,17 +829,17 @@ Decision: Normalized incoming rotation angles via const angle = ((rawAngle % 360
 
 Impact: Resolved 360° coordinate drift and prevented ~2.1x polygon stretching on sideways-rotated crops.
 
-### 8.4 Handler-Map Refactoring for SonarQube Cognitive Complexity ($\le 15$) & Vitest Standards
+### 8.4 Handler-Map Refactoring for SonarQube Cognitive Complexity (<= 15) & Vitest Standards
 
 Decision: Refactored parseBackendOperations in imageProcessingInputAdapter.ts from a nested conditional chain (Cognitive Complexity 36) into a flat ParsedOperations state object mutated by a typed handlers: Record<string, (params: unknown) => void> lookup map (crop, resize, flip, rotate, fisheye). Standardized 11 Vitest spec files to assert array sizes with .toHaveLength(N) and removed redundant act() wrappers around fireEvent.loadedMetadata.
 
 Impact: Passed strict SonarQube production quality gates while keeping adapter hydration readable, extensible, and lossless.
 
-### 8.5 Zero-Gap SSE Live Stream Backfilling & $O(1)$ Trim-Relative Frame Indexing
+### 8.5 Zero-Gap SSE Live Stream Backfilling & O(1) Trim-Relative Frame Indexing
 
 Decision: When OutputStep.tsx connects to connectSSE on a running workflow, it compares lastAbsoluteFrameRef against firstLiveFrameNumber and invokes fetchHistorical to backfill missed initial or reconnect frames. Incoming absolute frame numbers are stored at Math.floor(absoluteFrameNum - trimStart * currentBatchFps) inside metadataBuffer (Map<number, FrameMetadata>).
 
-Impact: Eliminates telemetry dropouts during live SSE reconnects and enables $O(1)$ per-frame metadata lookups inside MediaOutputView's requestAnimationFrame loop.
+Impact: Eliminates telemetry dropouts during live SSE reconnects and enables O(1) per-frame metadata lookups inside MediaOutputView's requestAnimationFrame loop.
 
 ### 8.6 Empty-Database Zod Resilience, Mutually Exclusive Sampling & 3000ms Keyframe Guards
 
@@ -857,11 +857,11 @@ Roadmap: Adopt an "Upload First, Extract Later" backend FFmpeg endpoint (GET /wo
 
 Non-Linear Fisheye, Continuous Angles & Asymmetric Letterbox Inversion (VideoOverlay.tsx):
 
-Limitation: VideoOverlay.mapCoordinate currently inverts affine transformations (resize, flip, 90°-step rotate, crop) assuming stretch resizing, whereas applyHeadlessFisheye applies non-linear GPU radial warping ($f = 1.0 + u_k \cdot r^2$) and PreviewCanvas allows continuous slider angles; dynamic detections clamped to 0 at crop edges also map to rawCropX/rawCropY.
+Limitation: VideoOverlay.mapCoordinate currently inverts affine transformations (resize, flip, 90°-step rotate, crop) assuming stretch resizing, whereas applyHeadlessFisheye applies non-linear GPU radial warping (f = 1.0 + u_k * r^2) and PreviewCanvas allows continuous slider angles; dynamic detections clamped to 0 at crop edges also map to rawCropX/rawCropY.
 
 Roadmap: Forward fisheye parameters into transforms for Newton-Raphson radial root-finding, generalize Step 3 of mapCoordinate to continuous 2D rotation matrices, and subtract (padX, padY) offsets if backend iwm_resize applies aspect-preserving letterboxing.
 
-Ordered img_proc.pre Array Reverse Iteration (OutputStep.tsx $\rightarrow$ VideoOverlay.tsx):
+Ordered img_proc.pre Array Reverse Iteration (OutputStep.tsx -> VideoOverlay.tsx):
 
 Limitation: extractTransforms() in OutputStep.tsx flattens img_proc.pre and img_proc.post into a single TransformState summary object, which works seamlessly for canonical crop → resize → rotate → flip pipelines but loses arbitrary custom ordering on legacy workflows.
 

@@ -19,7 +19,7 @@ class StepperItem(BaseModel):
 
 class AccordionSectionItem(BaseModel):
     title: str = Field(..., min_length=1, max_length=140)
-    content: str = Field(..., min_length=1, max_length=600)
+    content: str = Field(..., min_length=1, max_length=900)
 
 
 class ProgressMetricItem(BaseModel):
@@ -29,7 +29,7 @@ class ProgressMetricItem(BaseModel):
 
 
 class UiDirectiveBlock(BaseModel):
-    """Flat structured block mapped to one of the 5 approved enterprise-ui components."""
+    """Flat structured block mapped to one of the 5 approved UI components."""
 
     component: AllowedUiComponent
     title: str = Field(..., min_length=1, max_length=160)

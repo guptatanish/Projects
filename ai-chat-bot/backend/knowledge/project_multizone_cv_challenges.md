@@ -1,6 +1,6 @@
-# Enterprise AI Platform — Multizone Computer Vision Framework (cv-platform-ui / libs/cvf) — Engineering Challenges Faced & Solutions
+# Enterprise AI Platform — Multizone Computer Vision Framework (CVF) — Engineering Challenges Faced & Solutions
 
-An end-to-end technical retrospective documenting the spatial geometry, schema serialization, browser media decoding, real-time streaming, state architecture, static analysis, headless testing, and monorepo DevOps challenges resolved while building the V2 Multizone Computer Vision (CV) Pipeline Builder & Execution Viewer (libs/cvf) inside the Enterprise AI Platform (cv-platform-ui) monorepo.
+An end-to-end technical retrospective documenting the spatial geometry, schema serialization, browser media decoding, real-time streaming, state architecture, static analysis, headless testing, and monorepo DevOps challenges resolved while building the V2 Multizone Computer Vision (CV) Pipeline Builder & Execution Viewer (CVF) inside the Enterprise AI Platform (cv-platform-ui) monorepo.
 
 ## Executive Summary Matrix
 
@@ -12,7 +12,7 @@ An end-to-end technical retrospective documenting the spatial geometry, schema s
 | Layout & Viewport | Vanished 0px output video player & clipped 1080p canvas modals | absolute inset-0 layers inside aspectRatio: 'auto' collapsed to 0px; flex modals lacked min-h-0 | Bound flatAspectRatio dynamically to videoWidth / videoHeight & added max-h-[90vh] + min-h-0 |
 | API Runtime Validation | Cold-start ZodError crash on localhost:4200/computervision | Unseeded local DB returned undefined instead of [] on /services, /templates, /usecases | Normalized list schemas via z.array(...).nullish().transform((val) => val ?? []) |
 | Media & Codec Ceilings | Infinite "Extracting frames..." spinner on HEVC / ProRes / AV1 | Browser <video> never fires onloadeddata/onseeked on unsupported codecs; WASM FFmpeg OOMs RAM | Added 3000ms race timeout + video.onerror UI states & designed Phase 2 server-side FFmpeg extraction |
-| Real-Time SSE & Playback | Missed initial frames, shifted trim alerts, wiped masks & sync races | Stateless SSE missed 0..N frames; absolute vs. trimmed frame IDs; live updates overwrote inner_points_xy | Hybrid SSE + fetchHistorical gap backfill, $O(1)$ trim-offset indexing, mask merge & isMetadataSyncing locks |
+| Real-Time SSE & Playback | Missed initial frames, shifted trim alerts, wiped masks & sync races | Stateless SSE missed 0..N frames; absolute vs. trimmed frame IDs; live updates overwrote inner_points_xy | Hybrid SSE + fetchHistorical gap backfill, O(1) trim-offset indexing, mask merge & isMetadataSyncing locks |
 | Graph & Store State | CanvasUIStore SRP bloat, false wipe alerts & stale "Completed" runs | Monolithic store; empty node slices triggered warnings; backend ignored daysLeft === 0 expiry | Extracted 10 pure adapters + wipeEngine, artifact-based checkHasDownstreamData & ExpiringCell override |
 | Monorepo High-DPI UX | Scaling UI for 2K/4K control rooms risked breaking sibling apps | Editing global screens in tailwind.config.js alters cascades across 500+ monorepo PRs | Encapsulated min-[2560px]: / min-[3840px]: variants + useWindowWidth() & RESPONSIVE_CONFIG |
 | SonarQube Quality Gates | Cognitive Complexity 36 (> 15 limit) & 22 test code smells | Deeply nested if/else parser in imageProcessingInputAdapter; .length assertions & redundant act() | Refactored parser to flat handlers lookup map; standardized .toHaveLength(N) across 11 Vitest suites |
@@ -28,7 +28,7 @@ Category: Architecture, Coordinate Geometry & Backend Integration
 
 The Problem / Symptom: When operators combined orthogonal rotations (90°, 180°, 270°), horizontal/vertical flips, crops, and resizes on an input frame (e.g., 1280×720 or 1920×1080), downstream ROI polygons, #9F4141B5 exclusion masks, and safety alert markers drifted off-target. In systematic permutation testing (Test 1 through Test 5), four of five operation sequences failed. Furthermore, during a validation run, a sequential multi-canvas baker aligned Zone 1 on a pedestrian walkway inside the browser preview, yet the backend's burned-in OSD video rendered person boxes accurately on pedestrians while shrinking and displacing static Zone 1-01 onto the perimeter fence and yard.
 
-Root Cause: 2D affine operations do not commute ($R_{90} \circ C \neq C \circ R_{90}$). Auditing PreviewCanvas.tsx, ImageProcessingInputPanel.tsx, imageProcessingInputAdapter.ts, and OutputStep.tsx uncovered three interacting root causes:
+Root Cause: 2D affine operations do not commute (R_90(C(x)) != C(R_90(x))). Auditing PreviewCanvas.tsx, ImageProcessingInputPanel.tsx, imageProcessingInputAdapter.ts, and OutputStep.tsx uncovered three interacting root causes:
 
 Raw-Space Crop Invariance: PreviewCanvas.getMouseCoords applies inverse trigonometry (-combinedRotation and flip sign inversion) to viewport mouse coordinates, permanently anchoring cropRect ([x, y, w, h]) to the raw, unrotated intrinsic image (verified empirically when cropping ["crop", [62, 49, 582, 620]] remained unchanged after toggling flip and rotate).
 
@@ -162,7 +162,7 @@ Category: Wire-Format Contracts & Geometric Edge Cases
 
 The Problem / Symptom: Offset crops skewed polygon dimensions (cropW inflating from 689 to 1280), backend payloads containing "angle": 360 or negative angles bypassed 90°/180°/270° checks, and 90°/270° crops paired with iwm_resize stretched polygons by ~2.1x.
 
-Root Cause: Build-time adapters serialize ['crop', [x, y, w, h]] ([591, 2, 689, 378]), whereas the backend execution compiler converts img_proc.pre ipt_crop into tlbr ([x1, y1, x2, y2] $\rightarrow$ [591, 2, 1280, 380]). Additionally, explicit [90, 270].includes(angle) checks failed on 360 or negative angles, and sideways 90°/270° rotations inverted iwm_resize wh dimensions ([379, 804] vs. 803×379 crop).
+Root Cause: Build-time adapters serialize ['crop', [x, y, w, h]] ([591, 2, 689, 378]), whereas the backend execution compiler converts img_proc.pre ipt_crop into tlbr ([x1, y1, x2, y2] -> [591, 2, 1280, 380]). Additionally, explicit [90, 270].includes(angle) checks failed on 360 or negative angles, and sideways 90°/270° rotations inverted iwm_resize wh dimensions ([379, 804] vs. 803×379 crop).
 
 Final Solution Implemented: Computed explicit tlbr deltas (cropW = crop[2] - crop[0], cropH = crop[3] - crop[1]), normalized all angles via ((rawAngle % 360) + 360) % 360, swapped target [w, h] in getResizeOperation when totalRotation % 180 !== 0, and added sideways resize axis-swap detection (isCropSwapped).
 
@@ -201,7 +201,7 @@ Category: Mathematical Risk Audit & QA Gating
 
 The Problem / Symptom: Before production sign-off, an architectural audit evaluated geometric regimes where linear affine inversion (mapCoordinate) alone cannot guarantee exact pixel alignment.
 
-Root Cause: (1) applyHeadlessFisheye warps pixels radially on the GPU via $f = 1.0 + u_k \cdot r^2$, which is non-linear; (2) unlocked asymmetric resizing (isLocked = false) assumes stretch scaling in mapCoordinate, which diverges if backend iwm_resize applies aspect-preserving letterbox padding; and (3) dynamic bounding boxes overhanging crop edges that are clamped to 0 by backend detectors un-crop to rawCropX/rawCropY.
+Root Cause: (1) applyHeadlessFisheye warps pixels radially on the GPU via f = 1.0 + u_k * r^2, which is non-linear; (2) unlocked asymmetric resizing (isLocked = false) assumes stretch scaling in mapCoordinate, which diverges if backend iwm_resize applies aspect-preserving letterbox padding; and (3) dynamic bounding boxes overhanging crop edges that are clamped to 0 by backend detectors un-crop to rawCropX/rawCropY.
 
 Final Solution Implemented: Isolated orthogonal affine pipelines as 100% deterministic for V2 release and established explicit QA test gates and Phase 2 specifications for Newton-Raphson radial root-finding on fisheye overlays, continuous 2D rotation matrices, and backend iwm_resize padding-offset subtraction.
 
@@ -213,13 +213,13 @@ Impact & Engineering Takeaway: Documenting exact mathematical boundaries upfront
 
 Category: Runtime API Validation & Developer Experience
 
-The Problem / Symptom: Opening http://localhost:4200/computervision against a fresh local backend threw apiClient.ts:99 [CVF API] Validation error: ZodError (Invalid input: expected array, received undefined), crashing fetchAllServices $\rightarrow$ TemplatesStore.ts:43 $\rightarrow$ ServicesHome.tsx:26.
+The Problem / Symptom: Opening http://localhost:4200/computervision against a fresh local backend threw apiClient.ts:99 [CVF API] Validation error: ZodError (Invalid input: expected array, received undefined), crashing fetchAllServices -> TemplatesStore.ts:43 -> ServicesHome.tsx:26.
 
 Root Cause: cvfApiClient.get validated /services, /templates, and /usecases with strict z.array(...) schemas, whereas unseeded local databases returned an empty body (undefined) instead of [].
 
 Iterations / Failed Approaches: Disabling Zod in apiClient.ts or swallowing exceptions in ServicesHome.tsx was rejected because it would hide genuine item-level contract regressions.
 
-Final Solution Implemented: Updated collection schemas in libs/cvf/src/lib/core/api/api.ts with .nullish().transform((val) => val ?? []):
+Final Solution Implemented: Updated collection schemas in CVF core/api/api.ts with .nullish().transform((val) => val ?? []):
 
 ```
 export const fetchServices = async (): Promise<Service[]> =>
@@ -309,7 +309,7 @@ const waitForSeek = (video: HTMLVideoElement, time: number): Promise<void> =>
 
 Impact & Engineering Takeaway: Bounded failure latency to 3 seconds maximum while keeping client-side H.264 scrubbing instantaneous and zero-overhead.
 
-### 3.2 Live SSE Frame Gaps, Trim-Relative $O(1)$ Buffer Indexing & Exclusion Mask (inner_points_xy) Overwrites
+### 3.2 Live SSE Frame Gaps, Trim-Relative O(1) Buffer Indexing & Exclusion Mask (inner_points_xy) Overwrites
 
 Category: Real-Time Telemetry Synchronization & Data Integrity
 
@@ -321,7 +321,7 @@ Final Solution Implemented:
 
 Hybrid SSE + Historical Backfill: Tracked lastAbsoluteFrameRef; on receiving firstLiveFrameNumber, OutputStep awaits fetchHistorical(currentLastFrame, flowId, firstLiveFrameNumber) and resets firstLiveFrameReceived = false whenever EventSource.CONNECTING fires after a network drop.
 
-Trim-Relative Indexing: Computed relativeFrameNum = Math.floor(absoluteFrameNum - trimStart * currentBatchFps) so requestAnimationFrame resolves metadataBuffer.current.get(Math.round(clampedRelativeTime * fps)) in $O(1)$ time.
+Trim-Relative Indexing: Computed relativeFrameNum = Math.floor(absoluteFrameNum - trimStart * currentBatchFps) so requestAnimationFrame resolves metadataBuffer.current.get(Math.round(clampedRelativeTime * fps)) in O(1) time.
 
 Non-Destructive Mask Merge: Preserved existing.inner_points_xy inside setStaticZones whenever live zone updates arrive.
 
@@ -337,9 +337,9 @@ Final Solution Implemented: Added if (isMetadataSyncing) return; guards across t
 
 Impact & Engineering Takeaway: Prevented false-negative safety reviews on unsynced buffers while keeping floating telemetry cards continuously interactive.
 
-## 4. State Management, $N \times M$ Graph Architecture & Monorepo Isolation
+## 4. State Management, N x M Graph Architecture & Monorepo Isolation
 
-### 4.1 Decoupling CanvasUIStore.ts (SRP) & Scaling to $15 \times 5$ Multi-Zone Orchestration + 10-Day Run Expiry
+### 4.1 Decoupling CanvasUIStore.ts (SRP) & Scaling to 15 x 5 Multi-Zone Orchestration + 10-Day Run Expiry
 
 Category: Domain Architecture & Single Responsibility Principle
 
@@ -347,7 +347,7 @@ The Problem / Symptom: Scaling to V2 requirements (15 zones × 5 actions–510) 
 
 Final Solution Implemented: Split React Flow orchestration into LegacyReactFlow.tsx and RoiReactFlow.tsx governed by PipelineConnectionRules.ts; separated pure node state (CanvasUIStore.ts), execution state (PipelineStore.ts, TestRunStore.ts), hydration (hydrationEngine.ts), edge traversal (graphTraversalEngine.ts), and serialization (*Adapter.ts + pipelineExporter.ts); and added ExpiringCell in RunHistory.tsx to override 'Completed' with 'Expired' when row.daysLeft === 0.
 
-Impact & Engineering Takeaway: Kept $N \times M$ canvas editing fast, modular, and unit-testable in isolation while enforcing retention compliance in the UI.
+Impact & Engineering Takeaway: Kept N x M canvas editing fast, modular, and unit-testable in isolation while enforcing retention compliance in the UI.
 
 ### 4.2 Stale Downstream Spatial Artifacts vs. False-Positive Reset Warnings (wipeEngine.ts)
 
@@ -365,11 +365,11 @@ Category: Monorepo CSS Isolation & Responsive Design
 
 The Problem / Symptom: Supporting both 1080p laptops and 2560px (2K) / 3840px (4K) control-room displays raised a PR review question on whether to mutate global screens in tailwind.config.js vs. using local arbitrary variants.
 
-Root Cause: In a multi-team Nx monorepo (500+ closed PRs across apps/studio, libs/datasets, libs/challenges, libs/cvf), modifying global Tailwind screens alters container widths and responsive cascades across sibling apps.
+Root Cause: In a multi-team Nx monorepo (500+ closed PRs across multi-team workspace modules including CVF), modifying global Tailwind screens alters container widths and responsive cascades across sibling apps.
 
 Final Solution Implemented: Combined encapsulated Tailwind arbitrary variants (min-[2560px]:, min-[3840px]:) inside CVF panels with a typed useWindowWidth() + RESPONSIVE_CONFIG ('DEFAULT' | '2K' | '4K') map to drive @enterprise/components-react size and typography variant props dynamically.
 
-Impact & Engineering Takeaway: Delivered crisp 2K/4K ergonomics across libs/cvf with zero global CSS blast radius.
+Impact & Engineering Takeaway: Delivered crisp 2K/4K ergonomics across CVF with zero global CSS blast radius.
 
 ### 4.4 Upload File-Type & Media Trim-Range Input Validation Gaps
 
@@ -478,11 +478,11 @@ Impact & Engineering Takeaway: Eliminated silent clipboard token corruption on n
 
 Category: Monorepo Dependency & Test Synchronization
 
-The Problem / Symptom: Merging fast-moving origin/develop commits into MultiZone hit multi-file conflicts in Wave 1 (63 files: package.json, package-lock.json) and Wave 2 (165 files: root setupTests.ts, libs/cvf/setupTests.ts, DataCatalogue.spec.tsx, Jenkinsfile, sonar-project-prod.properties, package-lock.json).
+The Problem / Symptom: Merging fast-moving origin/develop commits into MultiZone hit multi-file conflicts in Wave 1 (63 files: package.json, package-lock.json) and Wave 2 (165 files: root setupTests.ts, CVF/setupTests.ts, DataCatalogue.spec.tsx, Jenkinsfile, sonar-project-prod.properties, package-lock.json).
 
 Root Cause: Parallel teams landed SonarQube configs and React Query/Vitest store mocks on develop while MultiZone accumulated CV V2 PRs; hand-editing conflicted package-lock.json markers risks corrupting SHA integrity hashes.
 
-Final Solution Implemented: Enforced a top-down cascade (origin/develop $\rightarrow$ MultiZone $\rightarrow$ feature branches), resolving source/spec files in VS Code's Merge Editor first and regenerating the lockfile deterministically via git checkout --ours package-lock.json && npm install.
+Final Solution Implemented: Enforced a top-down cascade (origin/develop -> MultiZone -> feature branches), resolving source/spec files in VS Code's Merge Editor first and regenerating the lockfile deterministically via git checkout --ours package-lock.json && npm install.
 
 Impact & Engineering Takeaway: Resolved conflicts once centrally on MultiZone and kept lockfile integrity and Vitest suites 100% green.
 
@@ -506,6 +506,6 @@ Validate Strictly on Record Shape, Forgive Gracefully on Empty Collections: Pair
 
 Bound Browser Media Promises & Respect Client RAM Limits: Native HTML5 <video> events fail silently on unsupported enterprise codecs (HEVC, ProRes), while client-side WASM transcoding (@ffmpeg/ffmpeg) OOMs on large 4K files; combining 3000ms timeout guards for instant client H.264 scrubbing with server-side FFmpeg extraction achieves both speed and universal codec support.
 
-Design Live Telemetry for Mid-Stream Joins & Partial Payloads: Pairing stateless SSE streams (connectSSE) with REST range backfilling (fetchHistorical), trim-relative $O(1)$ buffer indexing, and non-destructive state merges (inner_points_xy) prevents subtle frame drops and mask erasures in production.
+Design Live Telemetry for Mid-Stream Joins & Partial Payloads: Pairing stateless SSE streams (connectSSE) with REST range backfilling (fetchHistorical), trim-relative O(1) buffer indexing, and non-destructive state merges (inner_points_xy) prevents subtle frame drops and mask erasures in production.
 
-Isolate Adapters, Dispatch Maps & Styles in Multi-Team Monorepos: Keeping Zustand stores separate from pure *Adapter.ts modules, replacing deep if/else ladders with dictionary dispatchers ($\le 15$ Cognitive Complexity), and scoping 2K/4K arbitrary Tailwind variants locally ensures maintainable, regression-free scaling across large engineering teams.
+Isolate Adapters, Dispatch Maps & Styles in Multi-Team Monorepos: Keeping Zustand stores separate from pure *Adapter.ts modules, replacing deep if/else ladders with dictionary dispatchers (<= 15 Cognitive Complexity), and scoping 2K/4K arbitrary Tailwind variants locally ensures maintainable, regression-free scaling across large engineering teams.
