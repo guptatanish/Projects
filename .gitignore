@@ -11,3 +11,4 @@ __pycache__/
 # Frontend build and caches
 ai-chat-bot/frontend/dist/
 **/node_modules/
+*.local
