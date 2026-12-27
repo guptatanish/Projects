@@ -37,7 +37,7 @@ export function MessageList({
       role="log"
       aria-live="polite"
       aria-label="Chat conversation"
-      className="flex-1 overflow-y-auto px-4 py-6"
+      className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950"
     >
       <div className="max-w-3xl mx-auto space-y-5">
         {messages.map((item) => (

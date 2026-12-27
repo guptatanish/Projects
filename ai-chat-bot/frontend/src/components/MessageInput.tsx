@@ -50,7 +50,7 @@ function renderComposerInline(text: string): ReactNode[] {
     if (!token) return null;
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-950">
+        <strong key={idx} className="font-semibold text-white">
           {token.slice(2, -2)}
         </strong>
       );
@@ -59,7 +59,7 @@ function renderComposerInline(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1 py-0.5 mx-0.5 rounded bg-slate-200/80 text-slate-900 font-mono text-[11px]"
+          className="px-1 py-0.5 mx-0.5 rounded bg-slate-800 text-indigo-200 font-mono text-[11px]"
         >
           {token.slice(1, -1)}
         </code>
@@ -72,7 +72,7 @@ function renderComposerInline(text: string): ReactNode[] {
 function ComposerMarkdownPreview({ text }: { text: string }) {
   if (!text.trim()) {
     return (
-      <p className="text-sm text-slate-400 italic py-1">
+      <p className="text-sm text-slate-500 italic py-1">
         Nothing to preview yet — paste or type Markdown text in Edit mode.
       </p>
     );
@@ -94,7 +94,7 @@ function ComposerMarkdownPreview({ text }: { text: string }) {
     const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
     if (headingMatch) {
       blocks.push(
-        <p key={`h-${i}`} className="font-semibold text-slate-950 text-sm mt-1.5 mb-0.5">
+        <p key={`h-${i}`} className="font-semibold text-white text-sm mt-1.5 mb-0.5">
           {renderComposerInline(headingMatch[2])}
         </p>
       );
@@ -109,7 +109,7 @@ function ComposerMarkdownPreview({ text }: { text: string }) {
         i += 1;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="list-disc pl-5 my-1 space-y-0.5 text-sm text-slate-800">
+        <ul key={`ul-${i}`} className="list-disc pl-5 my-1 space-y-0.5 text-sm text-slate-200">
           {items.map((item, idx) => (
             <li key={idx}>{renderComposerInline(item)}</li>
           ))}
@@ -125,7 +125,7 @@ function ComposerMarkdownPreview({ text }: { text: string }) {
         i += 1;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="list-decimal pl-5 my-1 space-y-0.5 text-sm text-slate-800">
+        <ol key={`ol-${i}`} className="list-decimal pl-5 my-1 space-y-0.5 text-sm text-slate-200">
           {items.map((item, idx) => (
             <li key={idx}>{renderComposerInline(item)}</li>
           ))}
@@ -135,7 +135,7 @@ function ComposerMarkdownPreview({ text }: { text: string }) {
     }
 
     blocks.push(
-      <p key={`p-${i}`} className="my-1 first:mt-0 last:mb-0 text-sm text-slate-800 leading-relaxed">
+      <p key={`p-${i}`} className="my-1 first:mt-0 last:mb-0 text-sm text-slate-200 leading-relaxed">
         {renderComposerInline(line)}
       </p>
     );
@@ -143,7 +143,7 @@ function ComposerMarkdownPreview({ text }: { text: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 max-h-44 overflow-y-auto">
+    <div className="rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 max-h-44 overflow-y-auto">
       {blocks}
     </div>
   );
@@ -268,7 +268,7 @@ export function MessageInput({
           <div
             role="group"
             aria-label="Profile scope filter"
-            className="inline-flex flex-wrap items-center rounded-xl border border-slate-200 bg-slate-50/90 p-0.5"
+            className="inline-flex flex-wrap items-center rounded-xl border border-slate-800 bg-slate-900 p-0.5"
           >
             {SCOPE_OPTIONS.map((opt) => {
               const active = preferences.scope === opt.id;
@@ -280,8 +280,8 @@ export function MessageInput({
                   onClick={() => updatePref('scope', opt.id)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-slate-800 text-white shadow-2xs ring-1 ring-slate-700'
+                      : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   {opt.label}
@@ -298,7 +298,7 @@ export function MessageInput({
             type="button"
             onClick={() => setFilterPopoverOpen((prev) => !prev)}
             aria-expanded={filterPopoverOpen}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-[11px] font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
           >
             {filterPopoverOpen ? 'Close Options' : 'Response Options'}
           </button>
@@ -310,14 +310,14 @@ export function MessageInput({
         <div
           role="dialog"
           aria-label="Response options"
-          className="mb-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg text-xs text-slate-800 space-y-3"
+          className="mb-2.5 rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-xl text-xs text-slate-200 space-y-3"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <span className="font-semibold text-slate-900">Scope &amp; Detail Level</span>
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span className="font-semibold text-white">Scope &amp; Detail Level</span>
             <button
               type="button"
               onClick={() => setFilterPopoverOpen(false)}
-              className="text-[11px] text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
             >
               Done
             </button>
@@ -326,13 +326,13 @@ export function MessageInput({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Select: Detail Level */}
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-slate-600">Detail Level</span>
+              <span className="text-[11px] font-medium text-slate-400">Detail Level</span>
               <select
                 value={preferences.detailLevel}
                 onChange={(e) =>
                   updatePref('detailLevel', e.target.value as ChatDetailLevel)
                 }
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
               >
                 <option value="concise">Concise</option>
                 <option value="detailed">Detailed</option>
@@ -341,7 +341,7 @@ export function MessageInput({
 
             {/* Combo Box (datalist): Focus Area (preserves partial typing without reset) */}
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-slate-600">Focus Scope</span>
+              <span className="text-[11px] font-medium text-slate-400">Focus Scope</span>
               <input
                 type="text"
                 list="profile-focus-suggestions"
@@ -361,7 +361,7 @@ export function MessageInput({
                   }
                 }}
                 placeholder="projects, skills, education, overview..."
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500"
               />
               <datalist id="profile-focus-suggestions">
                 <option value="all" />
@@ -387,7 +387,7 @@ export function MessageInput({
                 setPreviewMarkdown(false);
                 onSend(item.label, item.scope);
               }}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:border-slate-700 disabled:opacity-40 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
             >
               {item.label}
             </button>
@@ -398,7 +398,7 @@ export function MessageInput({
       {/* Main Composer Box */}
       <form
         onSubmit={handleFormSubmit}
-        className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs focus-within:border-slate-400 transition-colors"
+        className="rounded-2xl border border-slate-800 bg-slate-900 p-3 shadow-sm focus-within:border-indigo-400/70 transition-colors"
       >
         <div className="flex items-end gap-2">
           {previewMarkdown ? (
@@ -420,7 +420,7 @@ export function MessageInput({
                   : 'Ask a question or paste Markdown (e.g. **bold**, - list, `code`)...'
               }
               aria-label="Chat message input"
-              className="flex-1 resize-none overflow-y-auto bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 leading-relaxed min-h-11 max-h-44"
+              className="flex-1 resize-none overflow-y-auto bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60 leading-relaxed min-h-11 max-h-44"
             />
           )}
 
@@ -428,7 +428,7 @@ export function MessageInput({
             <button
               type="button"
               onClick={onStop}
-              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 transition-colors cursor-pointer shrink-0"
+              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-medium hover:bg-rose-500 transition-colors cursor-pointer shrink-0"
             >
               Stop
             </button>
@@ -436,14 +436,14 @@ export function MessageInput({
             <button
               type="submit"
               disabled={!canSend}
-              className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+              className="px-4 py-2 rounded-xl bg-indigo-500 text-white text-xs font-medium hover:bg-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
             >
               Send
             </button>
           )}
         </div>
 
-        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+        <div className="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
           <div className="flex items-center gap-3 min-w-0">
             <span className="truncate">
               {isRateLimited
@@ -456,7 +456,7 @@ export function MessageInput({
             <button
               type="button"
               onClick={() => setPreviewMarkdown((prev) => !prev)}
-              className="font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              className="font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               {previewMarkdown ? 'Edit' : 'Preview MD'}
             </button>

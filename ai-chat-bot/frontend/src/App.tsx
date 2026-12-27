@@ -68,7 +68,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="h-screen w-full flex flex-col overflow-hidden bg-white text-slate-900">
+      <div className="h-screen w-full flex flex-col overflow-hidden bg-slate-950 text-slate-100">
         <TopNavBar activeView={activeView} onSelectView={handleSelectView} />
         <div className="flex-1 min-h-0 overflow-hidden">
           {activeView === 'overview' && (

@@ -29,7 +29,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
             href={href.trim()}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+            className="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
           >
             {label}
           </a>
@@ -40,7 +40,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
 
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       return (
-        <strong key={index} className="font-semibold text-slate-950">
+        <strong key={index} className="font-semibold text-white">
           {token.slice(2, -2)}
         </strong>
       );
@@ -48,7 +48,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
 
     if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
       return (
-        <em key={index} className="italic text-slate-900">
+        <em key={index} className="italic text-slate-200">
           {token.slice(1, -1)}
         </em>
       );
@@ -58,7 +58,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
       return (
         <code
           key={index}
-          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-200/75 text-slate-900 font-mono text-[12px]"
+          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-800 text-indigo-200 font-mono text-[12px]"
         >
           {token.slice(1, -1)}
         </code>
@@ -114,10 +114,10 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
       elements.push(
         <div
           key={`code-${i}`}
-          className="my-2.5 overflow-hidden rounded-xl border border-slate-200 bg-slate-900 text-slate-100"
+          className="my-2.5 overflow-hidden rounded-xl border border-slate-800 bg-slate-950 text-slate-100"
         >
           {lang && (
-            <div className="px-3 py-1 bg-slate-800 border-b border-slate-700 text-[10px] font-mono uppercase tracking-wide text-slate-300">
+            <div className="px-3 py-1 bg-slate-900 border-b border-slate-800 text-[10px] font-mono uppercase tracking-wide text-slate-400">
               {lang}
             </div>
           )}
@@ -137,7 +137,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
 
     // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      elements.push(<hr key={`hr-${i}`} className="my-3 border-slate-200" />);
+      elements.push(<hr key={`hr-${i}`} className="my-3 border-slate-800" />);
       i += 1;
       continue;
     }
@@ -156,7 +156,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
       elements.push(
         <p
           key={`h-${i}`}
-          className={`font-semibold text-slate-950 mt-2.5 mb-1 ${sizeClass}`}
+          className={`font-semibold text-white mt-2.5 mb-1 ${sizeClass}`}
         >
           {renderInlineMarkdown(headingText)}
         </p>
@@ -175,7 +175,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
       elements.push(
         <blockquote
           key={`bq-${i}`}
-          className="my-2 border-l-3 border-slate-300 pl-3 text-slate-700 italic space-y-1"
+          className="my-2 border-l-3 border-slate-700 pl-3 text-slate-300 italic space-y-1"
         >
           {quoteLines.map((q, idx) => (
             <p key={idx}>{renderInlineMarkdown(q)}</p>
@@ -201,11 +201,11 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
       elements.push(
         <div
           key={`tbl-${i}`}
-          className="my-2.5 overflow-x-auto rounded-xl border border-slate-200 bg-white"
+          className="my-2.5 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80"
         >
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <tr className="border-b border-slate-800 bg-slate-900 text-slate-400">
                 {headers.map((header, idx) => (
                   <th key={idx} className="py-2 px-3 font-semibold">
                     {renderInlineMarkdown(header)}
@@ -213,7 +213,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
+            <tbody className="divide-y divide-slate-800/80 text-slate-200">
               {bodyRows.map((row, rIdx) => (
                 <tr key={rIdx}>
                   {headers.map((_, cIdx) => (
@@ -243,7 +243,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
         i += 1;
       }
       elements.push(
-        <ul key={`ul-${i}`} className="my-1.5 list-disc pl-5 space-y-1 text-slate-800">
+        <ul key={`ul-${i}`} className="my-1.5 list-disc pl-5 space-y-1 text-slate-200">
           {listItems.map((item, idx) => (
             <li
               key={idx}
@@ -265,7 +265,7 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
         i += 1;
       }
       elements.push(
-        <ol key={`ol-${i}`} className="my-1.5 list-decimal pl-5 space-y-1 text-slate-800">
+        <ol key={`ol-${i}`} className="my-1.5 list-decimal pl-5 space-y-1 text-slate-200">
           {orderedItems.map((itemText, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInlineMarkdown(itemText)}
@@ -288,5 +288,5 @@ export function MarkdownContent({ content, compact = false }: MarkdownContentPro
     i += 1;
   }
 
-  return <div className="text-sm text-slate-800">{elements}</div>;
+  return <div className="text-sm text-slate-200">{elements}</div>;
 }

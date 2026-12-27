@@ -48,10 +48,10 @@ export function ChatAlertBanner({
 
   const isRateLimit = alert.severity === 'rate-limit';
   const containerClasses = isRateLimit
-    ? 'border-amber-200 bg-amber-50 text-amber-950'
+    ? 'border-amber-500/30 bg-amber-500/15 text-amber-200'
     : alert.severity === 'info'
-      ? 'border-slate-200 bg-slate-50 text-slate-900'
-      : 'border-rose-200 bg-rose-50 text-rose-900';
+      ? 'border-slate-700 bg-slate-900 text-slate-200'
+      : 'border-rose-500/30 bg-rose-500/15 text-rose-200';
 
   return (
     <div role="alert" className={`shrink-0 border-b px-4 py-2.5 ${containerClasses}`}>
@@ -60,12 +60,12 @@ export function ChatAlertBanner({
           <span className="font-semibold mr-1.5">{getFriendlyTitle(alert)}:</span>
           <span>{alert.message}</span>
           {isRateLimit && rateLimitSecondsLeft > 0 && (
-            <span className="ml-2 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+            <span className="ml-2 inline-flex items-center rounded-full bg-amber-400/20 border border-amber-400/30 px-2 py-0.5 text-[11px] font-semibold text-amber-100">
               Ready in {rateLimitSecondsLeft}s
             </span>
           )}
           {alert.requestId && (
-            <span className="ml-2 text-[11px] opacity-65 font-mono">
+            <span className="ml-2 text-[11px] opacity-75 font-mono">
               Ref: {alert.requestId}
             </span>
           )}
@@ -76,7 +76,7 @@ export function ChatAlertBanner({
             <button
               type="button"
               onClick={onRetry}
-              className="px-2.5 py-1 rounded-md bg-slate-900 text-white font-medium hover:bg-slate-800 cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-indigo-500 text-white font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
             >
               Retry
             </button>

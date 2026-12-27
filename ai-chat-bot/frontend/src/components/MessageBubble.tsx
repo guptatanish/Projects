@@ -54,7 +54,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
     <div className={`flex items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
       {/* Assistant Avatar */}
       {!isUser && (
-        <div className="h-8 w-8 rounded-full bg-slate-900 text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+        <div className="h-8 w-8 rounded-full bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
           AI
         </div>
       )}
@@ -63,7 +63,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
       <div className={`flex flex-col max-w-[85%] ${isUser ? 'items-end' : 'items-start'}`}>
         {/* Metadata Row: Author + Mode/Cached/Model Badges + Time */}
         <div className="flex flex-wrap items-center gap-1.5 mb-1 px-1 text-[11px] text-slate-400">
-          <span className="font-medium text-slate-600">
+          <span className="font-medium text-slate-300">
             {isUser ? 'You' : 'Assistant'}
           </span>
 
@@ -72,8 +72,8 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
               title={modeBadge.title}
               className={`px-1.5 py-0.5 rounded font-medium ${
                 modeBadge.isRag
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-300 border border-slate-700'
               }`}
             >
               {modeBadge.label}
@@ -83,7 +83,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
           {!isUser && message.cached && (
             <span
               title="Served from response cache"
-              className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 font-medium"
+              className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30 font-medium"
             >
               Cached
             </span>
@@ -92,7 +92,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
           {!isUser && message.model && (
             <span
               title="Model that generated this reply"
-              className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium"
+              className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-400/30 font-medium"
             >
               {message.model}
             </span>
@@ -105,8 +105,8 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
         <div
           className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
             isUser
-              ? 'bg-slate-900 text-white whitespace-pre-wrap'
-              : 'bg-slate-50 border border-slate-200/90 text-slate-800'
+              ? 'bg-indigo-600 text-white whitespace-pre-wrap'
+              : 'bg-slate-900 border border-slate-800 text-slate-100'
           }`}
         >
           {isUser ? (
@@ -125,18 +125,18 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
             aria-label="Referenced sources"
             className="mt-2 px-1 flex flex-wrap items-center gap-1.5"
           >
-            <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+            <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
               Sources:
             </span>
             {sources.map((src) => (
               <span
                 key={`${src.id}-${src.source_key}`}
                 title={src.source_key}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] text-slate-300"
               >
-                <span className="font-medium text-slate-900">{src.title}</span>
+                <span className="font-medium text-white">{src.title}</span>
                 {src.section && (
-                  <span className="text-slate-400">• {src.section}</span>
+                  <span className="text-slate-500">• {src.section}</span>
                 )}
               </span>
             ))}
@@ -149,7 +149,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="hover:text-slate-700 transition-colors cursor-pointer"
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {copied ? 'Copied' : 'Copy'}
             </button>
@@ -159,7 +159,7 @@ export function MessageBubble({ message, onCopySuccess }: MessageBubbleProps) {
 
       {/* User Avatar */}
       {isUser && (
-        <div className="h-8 w-8 rounded-full bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+        <div className="h-8 w-8 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
           You
         </div>
       )}

@@ -621,7 +621,7 @@ export function ChatPage({
   );
 
   return (
-    <div className="h-full w-full flex bg-white text-slate-900 overflow-hidden relative">
+    <div className="h-full w-full flex bg-slate-950 text-slate-100 overflow-hidden relative">
       {sidebarOpen && (
         <div className="hidden md:block h-full">
           <ConversationSidebar
@@ -655,7 +655,7 @@ export function ChatPage({
         />
       )}
 
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-white">
+      <main className="flex-1 flex flex-col min-w-0 h-full bg-slate-950">
         <ChatHeader
           title={activeConversation?.title || 'Portfolio & Knowledge Assistant'}
           backendStatus={backendStatus}
@@ -698,9 +698,9 @@ export function ChatPage({
               onCopySuccess={(label) => showToast(label, 'success')}
             />
 
-            <div className="shrink-0 border-t border-slate-100 bg-white px-4 pt-3 pb-2">
+            <div className="shrink-0 border-t border-slate-800 bg-slate-950 px-4 pt-3 pb-2">
               {composer}
-              <p className="mt-1.5 text-center text-[11px] text-slate-400">
+              <p className="mt-1.5 text-center text-[11px] text-slate-500">
                 Responses are grounded in Tanish Gupta&apos;s portfolio knowledge base.
               </p>
             </div>

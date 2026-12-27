@@ -351,32 +351,32 @@ export function PortfolioOverview({
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50/70 text-slate-900 scroll-smooth">
+    <div className="h-full overflow-y-auto bg-slate-950 text-slate-100 scroll-smooth">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
         {/* 1. Hero Section */}
-        <section className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-2xs">
+        <section className="rounded-3xl border border-slate-800 bg-slate-900/90 p-6 sm:p-10 shadow-lg shadow-black/20">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium mb-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200/70 px-3 py-1 text-indigo-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 text-indigo-300">
               Frontend &amp; Full-Stack Software Developer
             </span>
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-slate-600">
+            <span className="inline-flex items-center rounded-full bg-slate-800 border border-slate-700/80 px-3 py-1 text-slate-300">
               Bengaluru, India
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
             Tanish Gupta
           </h1>
 
-          <p className="mt-4 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
+          <p className="mt-4 max-w-3xl text-sm sm:text-base text-slate-300 leading-relaxed">
             Builds production-grade enterprise web applications, reusable React &amp; TypeScript
             design systems, real-time visual analytics &amp; spatial computer-vision interfaces, and
             full-stack multi-agent AI/RAG assistants. Operates across large multi-team monorepos (
-            <span className="font-medium text-slate-800">
+            <span className="font-medium text-slate-100">
               React, TypeScript, Angular, Vite, Nx
             </span>
             ) and{' '}
-            <span className="font-medium text-slate-800">
+            <span className="font-medium text-slate-100">
               Python FastAPI + PostgreSQL (pgvector)
             </span>{' '}
             backends with strict automated testing and static-analysis quality gates.
@@ -387,7 +387,7 @@ export function PortfolioOverview({
             <button
               type="button"
               onClick={() => onNavigate('chat')}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-indigo-500 text-white text-sm font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
             >
               Start Chatting with My AI Assistant
             </button>
@@ -395,25 +395,22 @@ export function PortfolioOverview({
             <button
               type="button"
               onClick={() => onNavigate('enterprise-ui')}
-              className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-50 transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-100 text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Explore Enterprise UI (40 Modules)
             </button>
           </div>
 
           {/* Quick-Jump Section Links */}
-          <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
-            <span className="text-slate-400">Jump to:</span>
-            <a href="#projects" className="hover:text-slate-900 transition-colors">
+          <div className="mt-6 pt-5 border-t border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-400">
+            <span className="text-slate-500">Jump to:</span>
+            <a href="#projects" className="hover:text-white transition-colors">
               Featured Projects
             </a>
-            <a href="#tech-stack" className="hover:text-slate-900 transition-colors">
+            <a href="#tech-stack" className="hover:text-white transition-colors">
               Tech Stack
             </a>
-            <a href="#engineering-standards" className="hover:text-slate-900 transition-colors">
-              Engineering Standards
-            </a>
-            <a href="#education" className="hover:text-slate-900 transition-colors">
+            <a href="#education" className="hover:text-white transition-colors">
               Education &amp; Incubation
             </a>
           </div>
@@ -425,17 +422,17 @@ export function PortfolioOverview({
             {IMPACT_METRICS.map((metric) => (
               <div
                 key={metric.label}
-                className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between shadow-2xs"
+                className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 flex flex-col justify-between"
               >
                 <div>
-                  <p className="text-xl font-bold tracking-tight text-slate-950">
+                  <p className="text-xl font-bold tracking-tight text-white">
                     {metric.value}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-indigo-700">
+                  <p className="mt-1 text-xs font-semibold text-indigo-300">
                     {metric.label}
                   </p>
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500 leading-relaxed">
+                <p className="mt-2 text-[11px] text-slate-400 leading-relaxed">
                   {metric.detail}
                 </p>
               </div>
@@ -446,20 +443,20 @@ export function PortfolioOverview({
         {/* 3. Interactive "What You Can Ask This Assistant" Bridge */}
         <section
           aria-labelledby="ask-assistant-heading"
-          className="rounded-3xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 p-6 sm:p-8"
+          className="rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/60 via-slate-900 to-slate-900 p-6 sm:p-8"
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-indigo-300">
                 Interactive Portfolio RAG
               </span>
               <h2
                 id="ask-assistant-heading"
-                className="text-xl font-semibold text-slate-950 mt-1"
+                className="text-xl font-semibold text-white mt-1"
               >
                 What You Can Ask This Assistant
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
                 Click any prompt below to jump straight into the AI Assistant with that question
                 pre-filled—or open the chat workspace to explore freely.
               </p>
@@ -467,7 +464,7 @@ export function PortfolioOverview({
             <button
               type="button"
               onClick={() => onNavigate('chat')}
-              className="self-start sm:self-auto shrink-0 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 transition-colors cursor-pointer"
+              className="self-start sm:self-auto shrink-0 px-4 py-2 rounded-xl bg-indigo-500 text-white text-xs font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
             >
               Open AI Assistant →
             </button>
@@ -477,10 +474,10 @@ export function PortfolioOverview({
             {ASSISTANT_CAPABILITIES.map((cap) => (
               <div
                 key={cap.title}
-                className="rounded-2xl border border-slate-200/80 bg-white/90 p-4"
+                className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4"
               >
-                <h3 className="text-xs font-semibold text-slate-900">{cap.title}</h3>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                <h3 className="text-xs font-semibold text-slate-100">{cap.title}</h3>
+                <p className="mt-1 text-xs text-slate-400 leading-relaxed">
                   {cap.description}
                 </p>
               </div>
@@ -488,7 +485,7 @@ export function PortfolioOverview({
           </div>
 
           <div className="mt-5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-2.5">
               Click-to-Ask Starter Prompts
             </p>
             <div className="flex flex-wrap gap-2">
@@ -497,9 +494,9 @@ export function PortfolioOverview({
                   key={item.prompt}
                   type="button"
                   onClick={() => onAskAssistant(item.prompt, item.scope)}
-                  className="text-left rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/50 px-3 py-2 text-xs text-slate-700 hover:text-slate-950 transition-colors cursor-pointer"
+                  className="text-left rounded-xl border border-slate-700/80 bg-slate-950/80 hover:border-indigo-400/60 hover:bg-indigo-950/50 px-3 py-2 text-xs text-slate-200 hover:text-white transition-colors cursor-pointer"
                 >
-                  <span className="text-indigo-600 font-semibold mr-1.5">Ask →</span>
+                  <span className="text-indigo-400 font-semibold mr-1.5">Ask →</span>
                   {item.prompt}
                 </button>
               ))}
@@ -510,10 +507,10 @@ export function PortfolioOverview({
         {/* 4. Featured Projects (2x2 Desktop Grid) */}
         <section id="projects" aria-labelledby="projects-heading" className="scroll-mt-6">
           <div className="mb-5">
-            <h2 id="projects-heading" className="text-xl font-semibold text-slate-950">
+            <h2 id="projects-heading" className="text-xl font-semibold text-white">
               Featured Projects
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Four core production and portfolio systems spanning spatial computer vision,
               enterprise multi-agent AI, React design systems, and zero-cost RAG architecture.
             </p>
@@ -529,29 +526,29 @@ export function PortfolioOverview({
               return (
                 <article
                   key={project.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 flex flex-col justify-between shadow-2xs"
+                  className="rounded-2xl border border-slate-800 bg-slate-900/85 p-5 sm:p-6 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="text-[11px] font-medium text-indigo-700">
+                      <span className="text-[11px] font-medium text-indigo-300">
                         {project.category}
                       </span>
                       {project.badge && (
-                        <span className="shrink-0 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                        <span className="shrink-0 rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-[10px] font-semibold text-slate-200">
                           {project.badge}
                         </span>
                       )}
                     </div>
 
-                    <h3 className="mt-1.5 text-base sm:text-lg font-semibold text-slate-950">
+                    <h3 className="mt-1.5 text-base sm:text-lg font-semibold text-white">
                       {project.title}
                     </h3>
 
-                    <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
                       {project.summary}
                     </p>
 
-                    <ul className="mt-3.5 list-disc pl-4 space-y-2 text-xs text-slate-700 leading-relaxed">
+                    <ul className="mt-3.5 list-disc pl-4 space-y-2 text-xs text-slate-300 leading-relaxed">
                       {visibleHighlights.map((point, idx) => (
                         <li key={idx}>{point}</li>
                       ))}
@@ -561,7 +558,7 @@ export function PortfolioOverview({
                       <button
                         type="button"
                         onClick={() => toggleProjectDetails(project.id)}
-                        className="mt-2.5 text-xs font-medium text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                        className="mt-2.5 text-xs font-medium text-indigo-300 hover:text-indigo-200 cursor-pointer"
                       >
                         {isExpanded
                           ? 'Show fewer highlights'
@@ -573,7 +570,7 @@ export function PortfolioOverview({
                       {project.techTags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                          className="rounded-md border border-slate-700/80 bg-slate-950/70 px-2 py-0.5 text-[11px] text-slate-300"
                         >
                           {tag}
                         </span>
@@ -581,11 +578,11 @@ export function PortfolioOverview({
                     </div>
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+                  <div className="mt-5 pt-4 border-t border-slate-800 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => onAskAssistant(project.askPrompt, project.askScope)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-indigo-500 text-white text-xs font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
                     >
                       Ask AI about this project
                     </button>
@@ -594,7 +591,7 @@ export function PortfolioOverview({
                       <button
                         type="button"
                         onClick={() => onNavigate(project.secondaryAction!.view)}
-                        className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-200 text-xs font-medium hover:bg-slate-800 transition-colors cursor-pointer"
                       >
                         {project.secondaryAction.label} →
                       </button>
@@ -609,10 +606,10 @@ export function PortfolioOverview({
         {/* 5. Categorized Tech Stack (3 Columns) */}
         <section id="tech-stack" aria-labelledby="stack-heading" className="scroll-mt-6">
           <div className="mb-5">
-            <h2 id="stack-heading" className="text-xl font-semibold text-slate-950">
+            <h2 id="stack-heading" className="text-xl font-semibold text-white">
               Core Tech Stack
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Production tools and frameworks used daily across frontend, backend, AI/RAG, and CI/CD.
             </p>
           </div>
@@ -621,15 +618,15 @@ export function PortfolioOverview({
             {TECH_STACK_GROUPS.map((group) => (
               <div
                 key={group.title}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
+                className="rounded-2xl border border-slate-800 bg-slate-900/85 p-5"
               >
-                <h3 className="text-sm font-semibold text-slate-950">{group.title}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{group.subtitle}</p>
+                <h3 className="text-sm font-semibold text-white">{group.title}</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{group.subtitle}</p>
                 <div className="mt-3.5 flex flex-wrap gap-1.5">
                   {group.skills.map((skill) => (
                     <span
                       key={skill}
-                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                      className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-xs font-medium text-slate-300"
                     >
                       {skill}
                     </span>
@@ -640,96 +637,34 @@ export function PortfolioOverview({
           </div>
         </section>
 
-        {/* 6. Engineering Standards & Technical Interviewing (2-Column Split) */}
-        <section
-          id="engineering-standards"
-          aria-labelledby="standards-heading"
-          className="scroll-mt-6"
-        >
-          <div className="mb-5">
-            <h2 id="standards-heading" className="text-xl font-semibold text-slate-950">
-              Engineering Standards &amp; Technical Interviewing
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-              <span className="inline-flex rounded-full bg-emerald-50 border border-emerald-200/70 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                Production Hygiene
-              </span>
-              <h3 className="mt-2.5 text-sm font-semibold text-slate-950">
-                Code Quality &amp; Production Standards
-              </h3>
-              <ul className="mt-3 list-disc pl-4 space-y-2 text-xs text-slate-700 leading-relaxed">
-                <li>
-                  Zero-<code className="font-mono text-[11px]">any</code> TypeScript PR hygiene,
-                  adapter-pattern service boundaries, and strict async cancellation (
-                  <code className="font-mono text-[11px]">AbortController</code> + session stamps).
-                </li>
-                <li>
-                  SonarQube quality gates (Cognitive Complexity ≤ 15, zero test code smells),
-                  ESLint 9 flat configs, Prettier, Vitest/RTL with JSDOM mocks, and Jenkins CI/CD.
-                </li>
-              </ul>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-              <span className="inline-flex rounded-full bg-indigo-50 border border-indigo-200/70 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                Hiring &amp; Mentorship
-              </span>
-              <h3 className="mt-2.5 text-sm font-semibold text-slate-950">
-                Technical Interviewing &amp; Evaluation
-              </h3>
-              <p className="mt-3 text-xs text-slate-700 leading-relaxed">
-                Conducts technical interviews for React + TypeScript monorepo roles, evaluating
-                candidates across practical engineering fundamentals:
-              </p>
-              <ul className="mt-2 list-disc pl-4 space-y-1.5 text-xs text-slate-700 leading-relaxed">
-                <li>DOM &amp; browser event-loop behavior</li>
-                <li>
-                  React hooks (<code className="font-mono text-[11px]">useEffect</code>{' '}
-                  dependencies, closures, cleanup lifecycles)
-                </li>
-                <li>Unit test authoring &amp; mocking strategies</li>
-                <li>
-                  Node.js package management (
-                  <code className="font-mono text-[11px]">package.json</code>,{' '}
-                  <code className="font-mono text-[11px]">package-lock.json</code>,{' '}
-                  <code className="font-mono text-[11px]">node_modules</code>)
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* 7. Education & Incubation Timeline */}
+        {/* 6. Education & Incubation Timeline */}
         <section id="education" aria-labelledby="education-heading" className="scroll-mt-6">
           <div className="mb-5">
-            <h2 id="education-heading" className="text-xl font-semibold text-slate-950">
+            <h2 id="education-heading" className="text-xl font-semibold text-white">
               Education &amp; Incubation Exposure
             </h2>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 shadow-2xs">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/85 divide-y divide-slate-800">
             {EDUCATION_TIMELINE.map((item) => (
               <div
                 key={item.institution}
                 className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
               >
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-300">
                     {item.level}
                   </p>
-                  <h3 className="mt-0.5 text-sm font-semibold text-slate-950">
+                  <h3 className="mt-0.5 text-sm font-semibold text-white">
                     {item.institution}
                   </h3>
                   {item.notes && (
-                    <p className="mt-1 text-xs text-slate-600 leading-relaxed max-w-2xl">
+                    <p className="mt-1 text-xs text-slate-400 leading-relaxed max-w-2xl">
                       {item.notes}
                     </p>
                   )}
                 </div>
-                <span className="self-start shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-800">
+                <span className="self-start shrink-0 rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs font-semibold text-slate-200">
                   {item.score}
                 </span>
               </div>
@@ -737,10 +672,10 @@ export function PortfolioOverview({
           </div>
         </section>
 
-        {/* 8. Footer */}
-        <footer className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
+        {/* 7. Footer */}
+        <footer className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
           <div>
-            <p className="font-semibold text-slate-800">
+            <p className="font-semibold text-slate-200">
               Tanish Gupta — Interactive Engineering Portfolio
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -752,14 +687,14 @@ export function PortfolioOverview({
             <button
               type="button"
               onClick={() => onNavigate('chat')}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-indigo-500 text-white font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
             >
               Open AI Assistant
             </button>
             <button
               type="button"
               onClick={() => onNavigate('enterprise-ui')}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 font-medium hover:bg-slate-800 transition-colors cursor-pointer"
             >
               View Enterprise UI
             </button>

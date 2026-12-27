@@ -17,7 +17,7 @@ export function TopNavBar({ activeView, onSelectView }: TopNavBarProps) {
   return (
     <nav
       aria-label="Primary workspace navigation"
-      className="h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur px-3 sm:px-6 flex items-center justify-between gap-3 z-30"
+      className="h-14 shrink-0 border-b border-slate-800 bg-slate-950/90 backdrop-blur px-3 sm:px-6 flex items-center justify-between gap-3 z-30"
     >
       {/* Left: Brand Identity */}
       <button
@@ -25,14 +25,14 @@ export function TopNavBar({ activeView, onSelectView }: TopNavBarProps) {
         onClick={() => onSelectView('overview')}
         className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
       >
-        <span className="h-8 w-8 rounded-lg bg-slate-900 text-white text-xs font-semibold flex items-center justify-center shrink-0 group-hover:bg-slate-800 transition-colors">
+        <span className="h-8 w-8 rounded-lg bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center shrink-0 group-hover:bg-indigo-400 transition-colors">
           TG
         </span>
         <div className="min-w-0 leading-tight">
-          <p className="text-sm font-semibold text-slate-900 truncate">
+          <p className="text-sm font-semibold text-slate-100 truncate">
             Tanish Gupta
           </p>
-          <p className="hidden sm:block text-[11px] text-slate-500 truncate">
+          <p className="hidden sm:block text-[11px] text-slate-400 truncate">
             Frontend &amp; Full-Stack Engineer
           </p>
         </div>
@@ -42,7 +42,7 @@ export function TopNavBar({ activeView, onSelectView }: TopNavBarProps) {
       <div
         role="tablist"
         aria-label="Application views"
-        className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 gap-0.5 shrink-0"
+        className="inline-flex items-center rounded-xl border border-slate-800 bg-slate-900 p-1 gap-0.5 shrink-0"
       >
         {NAV_ITEMS.map((item) => {
           const isActive = activeView === item.id;
@@ -56,8 +56,8 @@ export function TopNavBar({ activeView, onSelectView }: TopNavBarProps) {
               onClick={() => onSelectView(item.id)}
               className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  ? 'bg-slate-800 text-white shadow-2xs ring-1 ring-slate-700'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
               }`}
             >
               <span className="hidden sm:inline">{item.label}</span>
@@ -73,13 +73,13 @@ export function TopNavBar({ activeView, onSelectView }: TopNavBarProps) {
           <button
             type="button"
             onClick={() => onSelectView('chat')}
-            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-indigo-500 text-white text-xs font-medium hover:bg-indigo-400 transition-colors cursor-pointer"
           >
             Launch AI Assistant
           </button>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Interactive RAG Mode
           </span>
         )}
